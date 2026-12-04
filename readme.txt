@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.1.99
-Stable tag: 1.36.4
+Stable tag: 1.36.5
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,17 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 1.36.5 =
+- Show admins when Blockfrost shuts down and what CardanoPress 2.0 needs: Demeter and PHP 8.2
+- NFT images now load from Filebase's public IPFS gateway instead of Blockfrost's; set your own with the `cardanopress_ipfs_gateway` filter
+- Saved images from the Blockfrost gateway switch to the current gateway automatically
+- Fix image links for bare IPFS CIDs missing a slash
+- Collection images load lazily
+- Accept only mainnet or testnet as the wallet network
+- Fix a fatal error when Blockfrost rate limits a request; it is now retried after a short backoff
+- Keep API keys out of logged request errors
+- Update the bundled framework to 2.19.0
 
 = 1.36.4 =
 - Security: harden template, option and conditional shortcodes. Please update
@@ -395,3 +406,9 @@ First stable release (exact same version as 0.40.1)
 == Upgrade Notice ==
 
 Please ensure that you back up your website before upgrading or modifying any of the code.
+
+= 2.0.0 =
+CardanoPress 2.0 moves chain data from Blockfrost, which is shutting down, to Demeter, and requires PHP 8.2 or higher. Update PHP before updating the plugin.
+
+= 1.36.5 =
+Blockfrost is shutting down. NFT images move to a new IPFS gateway, and an admin notice shows the shutdown dates and what CardanoPress 2.0 needs.
