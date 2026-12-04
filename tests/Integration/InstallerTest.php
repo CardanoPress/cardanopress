@@ -27,7 +27,10 @@ class InstallerTest extends WP_UnitTestCase
 
     private function shutdownNotice(string $phpVersion, string $role = 'administrator', bool $dismissed = false): string
     {
-        wp_set_current_user(self::factory()->user->create(['role' => $role]));
+        $userId = self::factory()->user->create(['role' => $role]);
+        assert(is_int($userId));
+
+        wp_set_current_user($userId);
 
         $application = new Application(CARDANOPRESS_FILE);
 

@@ -6,6 +6,7 @@ parameters:
     analyseAndScan:
       - vendor
       - class-tgm-plugin-activation.php
+      - tests/bundled-dependencies.php
   scanFiles:
     - cardanopress.php
     - class-tgm-plugin-activation.php
