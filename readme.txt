@@ -408,7 +408,7 @@ First stable release (exact same version as 0.40.1)
 Please ensure that you back up your website before upgrading or modifying any of the code.
 
 = 2.0.0 =
-CardanoPress 2.0 moves chain data from Blockfrost, which is shutting down, to Demeter, and requires PHP 8.2 or higher. Update PHP before updating the plugin.
+CardanoPress 2.0 moves chain data from Blockfrost, which is shutting down, to Demeter, and requires PHP 8.2 or higher. Update PHP before updating to 2.0.
 
 = 1.36.5 =
 Blockfrost is shutting down. NFT images move to a new IPFS gateway, and an admin notice shows the shutdown dates and what CardanoPress 2.0 needs.
