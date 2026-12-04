@@ -112,7 +112,7 @@ abstract class Form implements FieldsInterface {
 
 		printf( '<div id="themeplate_%s" class="tpo postbox">', esc_attr( $this->config['form_id'] ) );
 
-		if ( version_compare( $wp_version, '5.5', '<' ) ) {
+		if ( version_compare( $wp_version ?? '0', '5.5', '<' ) ) {
 			echo '<button type="button" class="handlediv button-link" aria-expanded="true">';
 				/* translators: %s: metabox title */
 				echo '<span class="screen-reader-text">' . esc_html( sprintf( __( 'Toggle panel: %s' ), $this->title ) ) . '</span>';
@@ -167,7 +167,7 @@ abstract class Form implements FieldsInterface {
 				$value = $this->handler->get_value( $field, $prefix, $current_id );
 
 				MainHelper::maybe_adjust( $field, $value );
-				$this->fields->layout( $field, $value );
+				$this->fields->layout( $field, $value, $current_id );
 			}
 		}
 

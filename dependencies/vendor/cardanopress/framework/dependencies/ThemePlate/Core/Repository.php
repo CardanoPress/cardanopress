@@ -13,6 +13,10 @@ class Repository {
 	 * @var Field[] $items
 	 */
 	protected array $items = array();
+	/**
+	 * @var Field[] $misses
+	 */
+	protected array $misses = array();
 
 
 	public function __construct( Handler $handler ) {
@@ -31,7 +35,7 @@ class Repository {
 
 	public function search( string $key ): Field {
 
-		return $this->items[ $key ] ?? $this->field( $key );
+		return $this->items[ $key ] ?? $this->misses[ $key ] ?? $this->field( $key );
 
 	}
 
@@ -50,12 +54,16 @@ class Repository {
 
 	protected function field( string $key ): Field {
 
-		return new class( $key ) extends Field {
+		$field = new class( $key ) extends Field {
 			/**
 			 * @param mixed $value
 			 */
 			public function render( $value ): void {}
 		};
+
+		$this->misses[ $key ] = $field;
+
+		return $field;
 
 	}
 

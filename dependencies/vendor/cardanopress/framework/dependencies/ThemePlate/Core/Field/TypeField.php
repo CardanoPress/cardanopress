@@ -27,6 +27,18 @@ class TypeField extends Field {
 	public const ACTION_PREFIX = 'themeplate_type_';
 
 
+	private const KIND_MAP = array(
+		'user' => array(
+			'type_key' => 'role',
+			'defaults' => array( 'role' => null ),
+		),
+		'term' => array(
+			'type_key' => 'taxonomy',
+			'defaults' => array( 'taxonomy' => null ),
+		),
+	);
+
+
 	protected static function get_correct_type( string $type ): string {
 
 		$type = strtolower( $type );
@@ -88,39 +100,18 @@ class TypeField extends Field {
 	public function render( $value ): void {
 
 		$config_options = $this->get_config( 'options' );
+		$type           = $this->get_config( 'type' );
+		$kind           = self::KIND_MAP[ $type ] ?? array(
+			'type_key' => 'post_type',
+			'defaults' => array( 'post_type' => array( $type ) ),
+		);
+		$type_key       = $kind['type_key'];
 
-		switch ( $this->get_config( 'type' ) ) {
-			case 'user':
-				$type_key = 'role';
-				$defaults = array( $type_key => null );
-
-				if ( MainHelper::is_sequential( $config_options ) ) {
-					$config_options = array( $type_key => $config_options );
-				}
-
-				break;
-			case 'term':
-				$type_key = 'taxonomy';
-				$defaults = array( $type_key => null );
-
-				if ( MainHelper::is_sequential( $config_options ) ) {
-					$config_options = array( $type_key => $config_options );
-				}
-
-				break;
-			case 'post':
-			default:
-				$type_key = 'post_type';
-				$defaults = array( $type_key => array( $this->get_config( 'type' ) ) );
-
-				if ( MainHelper::is_sequential( $config_options ) ) {
-					$config_options = array( $type_key => $config_options );
-				}
-
-				break;
+		if ( ! empty( $config_options ) && MainHelper::is_sequential( $config_options ) ) {
+			$config_options = array( $type_key => $config_options );
 		}
 
-		$args = MainHelper::fool_proof( $defaults, $config_options );
+		$args = MainHelper::fool_proof( $kind['defaults'], $config_options );
 
 		if ( empty( $args[ $type_key ] ) ) {
 			unset( $args[ $type_key ] );
@@ -132,7 +123,7 @@ class TypeField extends Field {
 				id="' . esc_attr( $this->get_config( 'id' ) ) . '"' .
 				( $this->get_config( 'multiple' ) ? ' multiple="multiple"' : '' ) .
 				( $this->get_config( 'none' ) ? ' data-none="true"' : '' ) .
-				( $this->get_config( 'required' ) ? ' required="required"' : '' ) .
+				$this->required_attr() . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				'>';
 
 		$value = array_filter( (array) $value );
@@ -143,7 +134,7 @@ class TypeField extends Field {
 
 		echo '</select>';
 		echo '<div class="select2-options"
-				data-action="' . esc_attr( static::get_action_name( $this->get_config( 'type' ) ) ) . '"
+				data-action="' . esc_attr( static::get_action_name( $type ) ) . '"
 				data-options="' . esc_attr( (string) wp_json_encode( $args, JSON_NUMERIC_CHECK ) ) . '"
 				data-value="' . esc_attr( (string) wp_json_encode( array() === $value ? '' : $value, JSON_NUMERIC_CHECK ) ) . '"
 				></div>';
@@ -168,19 +159,23 @@ class TypeField extends Field {
 
 		self::maybe_invalid( __FUNCTION__ );
 
-		$return   = array(
+		$return    = array(
 			'results'    => array(),
 			'pagination' => array(
 				'more' => false,
 			),
 		);
-		$defaults = array(
+		$options   = $_GET['options'] ?? array();
+		$page      = $_GET['_page'] ?? array();
+		$paged     = (int) ( $page['paged'] ?? 0 );
+		$defaults  = array(
 			'post_status'    => 'publish',
 			's'              => $_GET['search'] ?? '',
 			'posts_per_page' => isset( $_GET['ids__in'] ) ? -1 : self::$count,
 			'post__in'       => $_GET['ids__in'] ?? '',
 		);
-		$is_multi = is_array( $_GET['options']['post_type'] ) && 1 < count( $_GET['options']['post_type'] );
+		$post_type = $options['post_type'] ?? array();
+		$is_multi  = is_array( $post_type ) && 1 < count( $post_type );
 
 		if ( $is_multi ) {
 			$defaults['orderby'] = array(
@@ -188,9 +183,9 @@ class TypeField extends Field {
 			);
 		}
 
-		$query = new WP_Query( array_merge( $defaults, $_GET['options'], $_GET['_page'] ) );
+		$query = new WP_Query( array_merge( $defaults, $options, $page ) );
 
-		if ( $_GET['_page']['paged'] < $query->max_num_pages ) {
+		if ( $paged < $query->max_num_pages ) {
 			$return['pagination']['more'] = true;
 		}
 
@@ -242,6 +237,8 @@ class TypeField extends Field {
 				'more' => false,
 			),
 		);
+		$page     = $_GET['_page'] ?? array();
+		$paged    = (int) ( $page['paged'] ?? 0 );
 		$defaults = array(
 			'search'  => isset( $_GET['search'] ) ? '*' . $_GET['search'] . '*' : '',
 			'number'  => isset( $_GET['ids__in'] ) ? -1 : self::$count,
@@ -249,9 +246,9 @@ class TypeField extends Field {
 		);
 		$roles    = $_GET['options']['role'] ?? array();
 		$is_multi = empty( $roles ) ? true : is_array( $roles ) && 1 < count( $roles );
-		$query    = new WP_User_Query( array_merge( $defaults, $_GET['options'] ?? array(), $_GET['_page'] ) );
+		$query    = new WP_User_Query( array_merge( $defaults, $_GET['options'] ?? array(), $page ) );
 
-		if ( $_GET['_page']['paged'] < ceil( $query->get_total() / self::$count ) ) {
+		if ( $paged < ceil( $query->get_total() / self::$count ) ) {
 			$return['pagination']['more'] = true;
 		}
 
@@ -308,7 +305,8 @@ class TypeField extends Field {
 				'more' => false,
 			),
 		);
-		$offset   = ( $_GET['_page']['paged'] > 0 ) ? self::$count * ( $_GET['_page']['paged'] - 1 ) : 1;
+		$paged    = (int) ( $_GET['_page']['paged'] ?? 0 );
+		$offset   = ( $paged > 0 ) ? self::$count * ( $paged - 1 ) : 0;
 		$defaults = array(
 			'search'  => $_GET['search'] ?? '',
 			'number'  => isset( $_GET['ids__in'] ) ? 0 : self::$count,
@@ -320,7 +318,7 @@ class TypeField extends Field {
 		$is_multi = empty( $taxonomy ) ? true : is_array( $taxonomy ) && 1 < count( $taxonomy );
 		$query    = new WP_Term_Query( array_merge( $defaults, $_GET['options'] ?? array() ) );
 
-		if ( ! $total instanceof WP_Error && $_GET['_page']['paged'] < ceil( (int) $total / self::$count ) ) {
+		if ( ! $total instanceof WP_Error && $paged < ceil( (int) $total / self::$count ) ) {
 			$return['pagination']['more'] = true;
 		}
 

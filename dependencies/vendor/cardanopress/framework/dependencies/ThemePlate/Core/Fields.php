@@ -73,9 +73,15 @@ class Fields {
 	/**
 	 * @param mixed $value
 	 */
-	public function layout( Field $field, $value ): void {
+	public function layout( Field $field, $value, string $current_id = '' ): void {
 
 		$field->maybe_adjust( $value );
+
+		$field->set_current_id( $current_id );
+
+		if ( ! MetaHelper::should_display( $field->get_config(), $current_id ) ) {
+			return;
+		}
 
 		$field_config = $field->get_config();
 
@@ -127,7 +133,7 @@ class Fields {
 			echo '<div class="themeplate-handle"></div>';
 			$field->render( $value );
 
-		if ( version_compare( $wp_version, '6.9', '<' ) ) {
+		if ( version_compare( $wp_version ?? '0', '6.9', '<' ) ) {
 			echo '<button type="button" class="button-link attachment-close media-modal-icon"><span class="screen-reader-text">Remove</span></button>';
 		} else {
 			echo '<button type="button" class="button-link attachment-close"><span class="media-modal-icon" aria-hidden="true"></span><span class="screen-reader-text">Remove</span></button>';

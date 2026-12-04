@@ -29,7 +29,7 @@ interface BlockfrostInterface
      * @return array{
      *     status_code: int,
      *     data: mixed[],
-     *     error?: string,
+     *     error?: string|mixed[],
      * }
      */
     public function request(string $endpoint, array $query = []): array;

@@ -21,7 +21,7 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
      * @var array{}|array{
      *     status_code: int,
      *     data: mixed[],
-     *     error?: string,
+     *     error?: string|mixed[],
      * }
      */
     protected array $lastResponse = [];
@@ -73,23 +73,23 @@ abstract class AbstractBlockfrost extends SharedBase implements BlockfrostInterf
     public function request(string $endpoint, array $query = []): array
     {
         $response = $this->client->request('GET', $endpoint, compact('query'));
-
-        if (isset($response['data']['status_code'], $response['data']['error'], $response['data']['message'])) {
-            $response['status_code'] = $response['data']['status_code'];
-
-            $response['error'] = $response['data'];
-            $response['data']  = [];
-        }
-
         $this->lastResponse = $response;
 
         if (200 !== $response['status_code'] || ! empty($response['error'])) {
-            $this->log($endpoint);
-            $this->log(print_r($query, true));
-            $this->log(print_r($response, true));
+            $this->log($this->maskProjectIds($endpoint));
+            $this->log($this->maskProjectIds(print_r($query, true)));
+            $this->log($this->maskProjectIds(print_r($response, true)));
         }
 
         return $response;
+    }
+
+    /** The client masks only its own errors; the logged endpoint and query come from callers. */
+    private function maskProjectIds(string $text): string
+    {
+        $projectIds = array_filter(static::$projectIds, static fn (string $projectId): bool => '' !== $projectId);
+
+        return str_replace($projectIds, '[redacted]', $text);
     }
 
     /** @return mixed */

@@ -27,7 +27,7 @@ class TextareaField extends Field {
 			echo esc_attr( $attr_name ) . '="' . esc_attr( $attr_value ) . '"';
 		}
 
-		echo ( $this->get_config( 'required' ) ? ' required="required"' : '' ) . '>' .
+		echo $this->required_attr() . '>' . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			esc_textarea( $value ) .
 			'</textarea>';
 

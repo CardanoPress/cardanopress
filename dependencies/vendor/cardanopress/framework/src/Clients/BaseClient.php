@@ -15,7 +15,6 @@ use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Request;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response as BaseResponse;
-use CardanoPress\Dependencies\GuzzleHttp\RetryMiddleware;
 use CardanoPress\Dependencies\Psr\Http\Message\ResponseInterface;
 use DateTime;
 use Exception;
@@ -24,8 +23,8 @@ use JsonException;
 /**
  * @phpstan-type Response array{
  *     status_code: int,
- *     data: mixed,
- *     error?: string,
+ *     data: mixed[],
+ *     error?: string|mixed[],
  * }
  */
 class BaseClient
@@ -38,8 +37,16 @@ class BaseClient
         'data' => [],
     ];
 
+    /**
+     * Values masked in the errors this client returns, so they never reach the logs.
+     *
+     * @var string[]
+     */
+    protected array $secrets = [];
+
     public const RETRY_CODES = [429, 503];
     public const MAX_RETRIES = 5;
+    private const MAX_DELAY = 3000;
 
     /**
      * @param string $baseUri
@@ -100,7 +107,7 @@ class BaseClient
     public function retryDelay(int $numberOfRetries, ?ResponseInterface $response = null): int
     {
         if (null === $response || ! $response->hasHeader('Retry-After')) {
-            return RetryMiddleware::exponentialDelay($numberOfRetries);
+            return (int) min(1000 * 2 ** ($numberOfRetries - 1), self::MAX_DELAY);
         }
 
         $retryAfter = $response->getHeaderLine('Retry-After');
@@ -113,7 +120,7 @@ class BaseClient
             }
         }
 
-        return (int) $retryAfter * 1000;
+        return (int) max(0, min((int) $retryAfter * 1000, self::MAX_DELAY));
     }
 
     /**
@@ -127,39 +134,112 @@ class BaseClient
      */
     public function request(string $method, string $endpoint, array $options = []): array
     {
-        $value = [
+        $failed = [
             'status_code' => 500,
             'data' => [],
         ];
 
         try {
-            $response = $this->client->request($method, $endpoint, $options);
-            $value['status_code'] = $response->getStatusCode();
-            $value['data'] = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+            $value = $this->parseResponse($this->client->request($method, $endpoint, $options));
         } catch (RequestException $error) {
             $response = $error->getResponse();
-
-            if (null === $response) {
-                $value['error'] = $error->getMessage();
-
-                return $value;
-            }
-
-            try {
-                $value['status_code'] = $response->getStatusCode();
-                $value['error'] = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
-            } catch (JsonException $e) {
-                $value['error'] = $e->getMessage();
-            }
-        } catch (GuzzleException $e) {
-            $value['error'] = $e->getMessage();
-        } catch (JsonException $e) {
-            $value['error'] = $e->getMessage();
+            $value = null === $response
+                ? $failed + ['error' => $error->getMessage()]
+                : $this->parseResponse($response);
+        } catch (GuzzleException $error) {
+            $value = $failed + ['error' => $error->getMessage()];
         }
 
+        $value = $this->redact($value);
         $this->lastResponse = $value;
 
         return $value;
+    }
+
+    /**
+     * A success must carry a JSON object or array; an error keeps its HTTP status
+     * and, without a usable JSON body, gets a message naming that status.
+     *
+     * @return Response
+     */
+    private function parseResponse(ResponseInterface $response): array
+    {
+        $status = $response->getStatusCode();
+        $summary = trim('HTTP ' . $status . ' ' . $response->getReasonPhrase());
+
+        try {
+            $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            $data = null;
+        }
+
+        if ($status >= 400) {
+            return [
+                'status_code' => $status,
+                'data' => [],
+                'error' => is_array($data) && [] !== $data ? $data : $summary,
+            ];
+        }
+
+        if (! is_array($data)) {
+            return [
+                'status_code' => 502,
+                'data' => [],
+                'error' => 'Invalid response body, expected a JSON object or array: ' . $summary,
+            ];
+        }
+
+        return [
+            'status_code' => $status,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * @param  Response $response
+     *
+     * @return Response
+     */
+    protected function redact(array $response): array
+    {
+        $secrets = array_filter($this->secrets, static fn (string $secret): bool => '' !== $secret);
+
+        if ([] === $secrets || ! isset($response['error'])) {
+            return $response;
+        }
+
+        $response['error'] = is_string($response['error'])
+            ? str_replace($secrets, '[redacted]', $response['error'])
+            : self::mask($response['error'], $secrets);
+
+        return $response;
+    }
+
+    /**
+     * @param  mixed[]  $values
+     * @param  string[] $secrets
+     *
+     * @return mixed[]
+     */
+    private static function mask(array $values, array $secrets): array
+    {
+        $masked = [];
+
+        foreach ($values as $key => $value) {
+            if (is_string($key)) {
+                $key = str_replace($secrets, '[redacted]', $key);
+            }
+
+            if (is_string($value)) {
+                $value = str_replace($secrets, '[redacted]', $value);
+            } elseif (is_array($value)) {
+                $value = self::mask($value, $secrets);
+            }
+
+            $masked[$key] = $value;
+        }
+
+        return $masked;
     }
 
     /**

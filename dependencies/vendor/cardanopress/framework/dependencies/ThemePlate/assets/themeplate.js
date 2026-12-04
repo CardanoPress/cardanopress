@@ -260,8 +260,6 @@
 					cache: true,
 					dataType: 'json',
 					data: function( params ) {
-						$this = $( this ).siblings( '.select2-options' );
-
 						return {
 							_wpnonce: ThemePlate.nonce,
 							search: params.term,

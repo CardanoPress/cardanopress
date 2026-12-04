@@ -11,7 +11,14 @@ namespace CardanoPress\Dependencies\ThemePlate\Page\Interfaces;
 
 interface PageInterface {
 
-	/** @param array<string, string|int> $config */
+	/**
+	 * @param array{
+	 *     capability?: string,
+	 *     menu_title?: string,
+	 *     menu_slug?: string,
+	 *     position?: int,
+	 * } $config
+	 */
 	public function config( array $config ): self;
 
 	public function capability( string $capability ): self;

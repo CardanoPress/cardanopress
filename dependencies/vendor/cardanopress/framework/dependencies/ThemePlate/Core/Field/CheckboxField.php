@@ -56,7 +56,7 @@ class CheckboxField extends Field {
 					echo ' checked="checked"';
 				}
 
-				echo ( $this->get_config( 'required' ) ? ' required="required"' : '' ) . ' />' . esc_html( $option_label ) . '</label>';
+				echo $this->required_attr() . ' />' . esc_html( $option_label ) . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				echo '</' . esc_attr( $tag ) . '>';
 			}
 

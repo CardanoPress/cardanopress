@@ -66,66 +66,36 @@ class FormHelper {
 	}
 
 
+	private const FIELD_MAP = array(
+		'textarea'  => Field\TextareaField::class,
+		'date'      => Field\DateField::class,
+		'select'    => Field\SelectField::class,
+		'select2'   => Field\SelectField::class,
+		'radiolist' => Field\RadioField::class,
+		'radio'     => Field\RadioField::class,
+		'checklist' => Field\CheckboxField::class,
+		'checkbox'  => Field\CheckboxField::class,
+		'color'     => Field\ColorField::class,
+		'file'      => Field\FileField::class,
+		'number'    => Field\NumberField::class,
+		'range'     => Field\NumberField::class,
+		'editor'    => Field\EditorField::class,
+		'type'      => Field\TypeField::class,
+		'post'      => Field\TypeField::class,
+		'page'      => Field\TypeField::class,
+		'user'      => Field\TypeField::class,
+		'term'      => Field\TypeField::class,
+		'html'      => Field\HtmlField::class,
+		'link'      => Field\LinkField::class,
+		'group'     => Field\GroupField::class,
+	);
+
 	/**
 	 * @return class-string<Field>
 	 */
 	public static function get_field_class( string $type ): string {
 
-		switch ( $type ) {
-			case 'textarea':
-				return Field\TextareaField::class;
-
-			case 'date':
-				return Field\DateField::class;
-
-			case 'select':
-			case 'select2':
-				return Field\SelectField::class;
-
-			case 'radiolist':
-			case 'radio':
-				return Field\RadioField::class;
-
-			case 'checklist':
-			case 'checkbox':
-				return Field\CheckboxField::class;
-
-			case 'color':
-				return Field\ColorField::class;
-
-			case 'file':
-				return Field\FileField::class;
-
-			case 'number':
-			case 'range':
-				return Field\NumberField::class;
-
-			case 'editor':
-				return Field\EditorField::class;
-
-			case 'type':
-			case 'post':
-			case 'page':
-			case 'user':
-			case 'term':
-				return Field\TypeField::class;
-
-			case 'html':
-				return Field\HtmlField::class;
-
-			case 'link':
-				return Field\LinkField::class;
-
-			case 'group':
-				return Field\GroupField::class;
-
-			case 'text':
-			case 'time':
-			case 'email':
-			case 'url':
-			default:
-				return Field\InputField::class;
-		}
+		return self::FIELD_MAP[ $type ] ?? Field\InputField::class;
 
 	}
 

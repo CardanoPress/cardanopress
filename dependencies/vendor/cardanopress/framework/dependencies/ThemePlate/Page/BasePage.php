@@ -32,14 +32,19 @@ abstract class BasePage implements CommonInterface, PageInterface {
 		'parent_slug' => '',
 	);
 
+	protected bool $is_setup = false;
 	protected string $title;
 	protected string $hookname = '';
 
 
 	/**
 	 * @param array{
+	 *     capability?: string,
 	 *     menu_title?: string,
 	 *     menu_slug?: string,
+	 *     position?: int,
+	 *     icon_url?: string,
+	 *     parent_slug?: string,
 	 * } $config
 	 */
 	protected function initialize( string $title, array $config ): void {
@@ -53,17 +58,23 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	/**
 	 * @param array{
+	 *     capability?: string,
 	 *     menu_title?: string,
 	 *     menu_slug?: string,
+	 *     position?: int,
+	 *     icon_url?: string,
+	 *     parent_slug?: string,
 	 * } $config
 	 */
 	public function config( array $config ): self {
 
-		if ( empty( $config['menu_title'] ) ) {
+		$config = array_intersect_key( $config, $this->config );
+
+		if ( ! isset( $config['menu_title'] ) || '' === $config['menu_title'] ) {
 			$config['menu_title'] = $this->title;
 		}
 
-		if ( empty( $config['menu_slug'] ) ) {
+		if ( ! isset( $config['menu_slug'] ) || '' === $config['menu_slug'] ) {
 			$config['menu_slug'] = $config['menu_title'];
 		}
 
@@ -114,7 +125,19 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	public function setup(): void {
 
+		if ( $this->is_setup ) {
+			return;
+		}
+
+		$this->is_setup = true;
+
 		add_filter( 'allowed_options', array( $this, 'maybe_init_option' ) );
+		add_filter(
+			'option_page_capability_' . $this->config['menu_slug'],
+			function (): string {
+				return $this->config['capability'];
+			}
+		);
 
 		if ( did_action( 'admin_menu' ) ) {
 			$this->menu();// @codeCoverageIgnore
@@ -126,8 +149,8 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 
 	/**
-	 * @param array<string, string|int> $options
-	 * @return array<string, string|int|array{}>
+	 * @param array<string, array<int, string>> $options
+	 * @return array<string, array<int, string>>
 	 */
 	public function maybe_init_option( array $options ): array {
 
@@ -195,7 +218,7 @@ abstract class BasePage implements CommonInterface, PageInterface {
 								<div id="major-publishing-actions">
 									<?php settings_fields( $page ); ?>
 
-									<?php if ( current_user_can( apply_filters( 'option_page_capability_' . $page, 'manage_options' ) ) ) : ?>
+									<?php if ( current_user_can( apply_filters( 'option_page_capability_' . $page, $this->config['capability'] ) ) ) : ?>
 										<input type="submit" name="submit" id="submit" class="button button-primary" value="Save Changes">
 									<?php else : ?>
 										<p><strong>Need a higher level access to save changes.</strong></p>

@@ -22,7 +22,7 @@
 		format: function( value ) {
 			var current = TP.checkersElements['format'].filter( ':checked' ).val();
 
-			if ( current === 0 ) {
+			if ( current === '0' ) {
 				current = 'standard';
 			}
 
