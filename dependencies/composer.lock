@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f1cad099f48777441b1a47c38ac63582",
+    "content-hash": "99b78d8baf8e21acb2fb1f90e6cb65d3",
     "packages": [
         {
             "name": "2tvenom/cborencode",
@@ -116,16 +116,16 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.18.1",
+            "version": "v2.19.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "a5c652cb6c40dc69b46681b24484bc9146c395ce"
+                "reference": "b80892f8ebc524ccf4971150959b052cc0aa18fb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/a5c652cb6c40dc69b46681b24484bc9146c395ce",
-                "reference": "a5c652cb6c40dc69b46681b24484bc9146c395ce",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/b80892f8ebc524ccf4971150959b052cc0aa18fb",
+                "reference": "b80892f8ebc524ccf4971150959b052cc0aa18fb",
                 "shasum": ""
             },
             "require": {
@@ -168,9 +168,9 @@
             ],
             "support": {
                 "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.18.1"
+                "source": "https://github.com/CardanoPress/framework/tree/v2.19.0"
             },
-            "time": "2026-06-18T02:57:00+00:00"
+            "time": "2026-12-04T07:11:24+00:00"
         },
         {
             "name": "kermage/cardanophp",

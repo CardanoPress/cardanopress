@@ -36,7 +36,7 @@ class Installer extends AbstractInstaller
 
         add_action('plugins_loaded', [$this, 'loaded'], -1);
         add_action('admin_notices', [$this, 'noticeApplicationNotReady']);
-        add_action('admin_notices', [$this, 'noticeServerSetup']);
+        add_action('admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('admin_notices', [$this, 'noticePluginReview']);
         add_action('admin_notices', [$this, 'noticePossibleIssues']);
         add_action('wp_ajax_cardanopress_compatibility_check', [$this, 'compatibilityCheckAction']);
@@ -84,34 +84,58 @@ class Installer extends AbstractInstaller
         <?php
     }
 
-    public function noticeServerSetup(): void
+    /**
+     * Must stay readable until the PHP update is done, so it can only be dismissed once the site runs 8.2+.
+     */
+    public function noticeBlockfrostShutdown(): void
     {
-        if (! $this->shouldNotice('server')) {
+        if (! current_user_can('activate_plugins')) {
             return;
         }
 
-        $required_php = '8.2';
+        $phpVersion = $this->phpVersion();
+        $requiredPhp = '8.2';
+        $dismissible = version_compare($phpVersion, $requiredPhp, '>=');
 
-        if (0 < version_compare(PHP_VERSION, $required_php)) {
+        if ($dismissible && ! $this->shouldNotice('blockfrost')) {
             return;
         }
 
         ?>
-        <div class="notice notice-info is-dismissible cardanopress-notice" id="cardanopress_notice_server">
+        <div
+            class="notice notice-warning<?php echo $dismissible ? ' is-dismissible' : ''; ?> cardanopress-notice"
+            id="<?php echo esc_attr($this->noticeId('blockfrost')); ?>"
+        >
             <p>
                 <?php echo wp_kses(
                     sprintf(
-                        /* translators: 1: plugin name, 2: PHP version */
-                        __('Future versions of %1$s will require PHP v%2$s or higher.', 'cardanopress'),
+                        /* translators: %s: plugin name */
+                        __('%s: Blockfrost is shutting down.', 'cardanopress'),
                         '<strong>' . $this->application->getData('Name') . '</strong>',
-                        $required_php,
                     ),
                     'strong'
                 ); ?>
+                <?php echo esc_html__(
+                    'Its Preview network closes on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                    'cardanopress'
+                ); ?>
+            </p>
+            <p>
+                <?php echo esc_html(
+                    sprintf(
+                        /* translators: 1: required PHP version, 2: current PHP version */
+                        __('CardanoPress 2.0 moves chain data to Demeter and requires PHP %1$s or higher. This site runs PHP %2$s.', 'cardanopress'), // phpcs:ignore Generic.Files.LineLength.TooLong
+                        $requiredPhp,
+                        $phpVersion,
+                    )
+                ); ?>
+            </p>
+            <?php if (! $dismissible) : ?>
+            <p>
                 <?php echo wp_kses(
                     sprintf(
                         /* translators: %s: site health info link */
-                        __('Please consider updating your current %s as soon as possible.', 'cardanopress'),
+                        __('Please update PHP in your %s before updating to CardanoPress 2.0.', 'cardanopress'),
                         sprintf(
                             '<a href="%s" target="_blank">%s</a>',
                             admin_url('site-health.php?tab=debug'),
@@ -138,8 +162,14 @@ class Installer extends AbstractInstaller
                     ]
                 ); ?>
             </p>
+            <?php endif; ?>
         </div>
         <?php
+    }
+
+    protected function phpVersion(): string
+    {
+        return PHP_VERSION;
     }
 
     public function noticePluginReview(): void
@@ -290,7 +320,7 @@ class Installer extends AbstractInstaller
 
     public function doUpgrade(string $currentVersion, string $appVersion): void
     {
-        $this->application->userProfile()->dismissNotice('server', true);
+        $this->application->userProfile()->dismissNotice('blockfrost', true);
         $this->application->userProfile()->dismissNotice('review', true);
 
         if ('' === $currentVersion) {

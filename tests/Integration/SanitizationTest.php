@@ -31,6 +31,8 @@ class SanitizationTest extends WP_Ajax_UnitTestCase
         return [
             ['mainnet', true],
             ['testnet', true],
+            ['preprod', false],
+            ['preview', false],
             ['voidnet', false],
         ];
     }

@@ -62,6 +62,7 @@ abstract class Field {
 	 */
 	protected array $config;
 	protected string $data_key;
+	protected string $current_id = '';
 	/**
 	 * @var mixed
 	 */
@@ -152,6 +153,7 @@ abstract class Field {
 				! is_array( $config['default'] ) ||
 				(
 					static::MULTIPLE_ABLE && $config['multiple'] &&
+					! empty( $config['default'] ) &&
 					(
 						! is_array( $config['default'][0] )
 					)
@@ -217,6 +219,13 @@ abstract class Field {
 	}
 
 
+	public function set_current_id( string $current_id ): void {
+
+		$this->current_id = $current_id;
+
+	}
+
+
 	public function get_classname(): string {
 
 		$classes = array(
@@ -225,6 +234,13 @@ abstract class Field {
 		);
 
 		return esc_attr( implode( ' ', array_filter( $classes ) ) );
+
+	}
+
+
+	protected function required_attr(): string {
+
+		return $this->get_config( 'required' ) ? ' required="required"' : '';
 
 	}
 
@@ -266,7 +282,7 @@ abstract class Field {
 			$value = (array) $value;
 		}
 
-		if ( is_array( static::DEFAULT_VALUE ) && ! MainHelper::is_sequential( $value ) ) {
+		if ( is_array( static::DEFAULT_VALUE ) && ! empty( $value ) && ! MainHelper::is_sequential( $value ) ) {
 			$value = array( $value );
 		}
 

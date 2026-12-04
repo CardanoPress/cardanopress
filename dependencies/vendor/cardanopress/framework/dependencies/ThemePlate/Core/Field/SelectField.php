@@ -27,7 +27,7 @@ class SelectField extends Field {
 				id="' . esc_attr( $this->get_config( 'id' ) ) . '"
 				' . ( $this->get_config( 'multiple' ) ? ' multiple="multiple"' : '' ) .
 				( $this->get_config( 'none' ) ? ' data-none="true"' : '' ) .
-				( $this->get_config( 'required' ) ? ' required="required"' : '' ) .
+				$this->required_attr() . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				'>';
 
 		if ( 'select2' === $this->get_config( 'type' ) && ! $value ) {

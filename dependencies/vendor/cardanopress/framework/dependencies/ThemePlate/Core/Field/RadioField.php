@@ -31,7 +31,7 @@ class RadioField extends Field {
 						name="' . esc_attr( $this->get_config( 'name' ) ) . '"
 						value="' . esc_attr( $option_value ) . '"
 						' . checked( $value, $option_value, false ) .
-						( $this->get_config( 'required' ) ? ' required="required"' : '' ) .
+						$this->required_attr() . // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 						' />' . esc_html( $option_label ) . '</label>';
 				echo '</' . esc_attr( $tag ) . '>';
 			}

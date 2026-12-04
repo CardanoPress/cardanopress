@@ -31,7 +31,7 @@ class NumberField extends Field {
 			echo ' oninput="this.nextElementSibling.innerHTML=this.value" />';
 			echo '<span>' . esc_html( $value ) . '</span>';
 		} else {
-			echo ( $this->get_config( 'required' ) ? ' required="required"' : '' ) . ' />';
+			echo $this->required_attr() . ' />'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 	}

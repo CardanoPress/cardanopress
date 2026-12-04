@@ -28,7 +28,7 @@ class TemplateLoader
             && '/' !== $name[0];
     }
 
-    /** @param array<string, mixed> $variables */
+    /** @param array<array-key, mixed> $variables */
     public function load(string $name, array $variables = []): void
     {
         if (! self::isSafeName($name)) {

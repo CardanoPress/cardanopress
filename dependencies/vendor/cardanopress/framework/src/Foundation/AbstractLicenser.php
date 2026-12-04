@@ -98,7 +98,7 @@ abstract class AbstractLicenser extends SharedBase implements HookInterface
         $message = __('Something went wrong, please try again.', 'cardanopress');
 
         if ($data['error'] || 200 !== $data['code']) {
-            if (is_wp_error($data['error'])) {
+            if ($data['error']) {
                 /** @var WP_Error $error */
                 $error = $data['raw'];
                 $message = $error->get_error_message();

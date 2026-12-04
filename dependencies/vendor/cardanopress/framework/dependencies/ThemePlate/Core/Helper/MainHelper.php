@@ -25,6 +25,10 @@ class MainHelper {
 
 		/** @var array<string, mixed> $defaults */
 		foreach ( $defaults as $key => $value ) {
+			if ( is_callable( $result[ $key ] ) ) {
+				continue;
+			}
+
 			if ( is_array( $value ) ) {
 				$result[ $key ] = (array) $result[ $key ];
 			}
@@ -53,7 +57,7 @@ class MainHelper {
 	 */
 	public static function is_sequential( array $array_var ): bool {
 
-		return ( array_keys( $array_var ) === range( 0, count( $array_var ) - 1 ) );
+		return empty( $array_var ) || array_keys( $array_var ) === range( 0, count( $array_var ) - 1 );
 
 	}
 
@@ -68,13 +72,15 @@ class MainHelper {
 
 		foreach ( $expected as $key ) {
 			if ( is_array( $key ) ) {
-				$result = false;
+				$group = false;
 
 				foreach ( $key as $k ) {
 					if ( array_key_exists( $k, $config ) ) {
-						$result = true;
+						$group = true;
 					}
 				}
+
+				$result = $result && $group;
 			} elseif ( ! array_key_exists( $key, $config ) ) {
 				return false;
 			}
@@ -111,7 +117,7 @@ class MainHelper {
 	 */
 	public static function for_repeatable( $value ): bool {
 
-		return is_array( $value ) && self::is_sequential( $value ) && is_array( $value[0] );
+		return is_array( $value ) && ! empty( $value ) && self::is_sequential( $value ) && is_array( $value[0] );
 
 	}
 

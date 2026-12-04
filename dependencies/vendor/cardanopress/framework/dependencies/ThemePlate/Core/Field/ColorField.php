@@ -20,7 +20,7 @@ class ColorField extends Field {
 
 		MainHelper::maybe_adjust( $this, $default );
 
-		if ( is_array( $default ) ) {
+		if ( is_array( $default ) && ! empty( $default ) ) {
 			$default = $default[0];
 		}
 
