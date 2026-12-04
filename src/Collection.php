@@ -180,7 +180,7 @@ class Collection
      */
     private static function isGatewayBase(string $gateway): bool
     {
-        if (1 === preg_match('/[^\x21-\x7E]|["<>\\\\^`{|}?#@]/', $gateway)) {
+        if (1 === preg_match('/[^\x21-\x7E]|["<>\\\\^`{|}?#]/', $gateway)) {
             return false;
         }
 
@@ -190,12 +190,19 @@ class Collection
             return false;
         }
 
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
         $host = $parts['host'];
         $port = $parts['port'] ?? null;
         $path = $parts['path'] ?? '';
 
         if (1 === preg_match('/\A\[(.+)\]\z/', $host, $ipv6)) {
             $validHost = false !== filter_var($ipv6[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6);
+        } elseif (1 === preg_match('/(?:\A|\.)[0-9]+\z/', $host)) {
+            // Browsers read a host ending in an all-numeric label as an IPv4 address.
+            $validHost = false !== filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
         } else {
             $label = '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?';
             $validHost = 1 === preg_match("/\A$label(?:\.$label)*\z/i", $host);
