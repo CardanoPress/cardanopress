@@ -7,7 +7,6 @@
 
 namespace PBWebDev\CardanoPress\Actions;
 
-use CardanoPress\Clients\BlockfrostClient;
 use CardanoPress\Foundation\AbstractSanitizer;
 
 // phpcs:disable PSR1.Methods.CamelCapsMethodName.NotCamelCaps
@@ -35,7 +34,8 @@ class Sanitization extends AbstractSanitizer
     {
         $value = sanitize_key($value);
 
-        if (! array_key_exists($value, BlockfrostClient::ENDPOINT)) {
+        // Wallets report only mainnet or testnet; which testnet is queried follows the site's testnet project ID.
+        if (! in_array($value, ['mainnet', 'testnet'], true)) {
             return '';
         }
 
