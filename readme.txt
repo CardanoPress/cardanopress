@@ -123,6 +123,20 @@ Yes, we've built the plugin and sub plugins with hooks and template layouts that
 
 We've also taking into account page builders and created short codes for all the template parts of the theme. This will allow builders such as Divi, Elementor, WPBakery to be used with CardanoPress.
 
+= How do I use my own IPFS gateway? =
+
+NFT images stored on IPFS are shown through Filebase's public gateway, `https://ipfs.filebase.io/ipfs`, by default. It is an interim default meant for light use and it is rate-limited, so sites that show many images should use a gateway of their own.
+
+Return the gateway's path-style base, ending in `/ipfs`, from the `cardanopress_ipfs_gateway` filter:
+
+    add_filter('cardanopress_ipfs_gateway', function () {
+        return 'https://gateway.example.com/ipfs';
+    });
+
+Any other value falls back to the default. Subdomain gateway addresses such as `https://<cid>.ipfs.example.com` are not supported, but a path-style base that redirects to one works. Filebase does not allow putting another CDN in front of its gateway.
+
+Images saved with the Blockfrost gateway or the Filebase default switch to your gateway at once. Images saved under any other gateway switch after the user's assets next refresh successfully, which normally happens at login, on a manual Sync or at the scheduled recheck.
+
 
 == Privacy ==
 

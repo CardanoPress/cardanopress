@@ -8,7 +8,6 @@ namespace Tests\Integration;
 
 use PBWebDev\CardanoPress\Collection;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 use Tests\LoadDependencies;
 
 class CollectionTest extends TestCase
@@ -21,29 +20,42 @@ class CollectionTest extends TestCase
         $this->loadDependencies();
     }
 
-    /** Invoke the private getImageSrc() helper. */
-    private function getImageSrc(string $link, bool $base64 = false): string
+    protected function tearDown(): void
     {
-        $method = new ReflectionMethod(Collection::class, 'getImageSrc');
-        $method->setAccessible(true);
+        remove_all_filters('cardanopress_ipfs_gateway');
+        parent::tearDown();
+    }
 
-        return $method->invoke(new Collection([]), $link, $base64);
+    /** @param array<string, mixed> $metadata */
+    private function parsedImage(array $metadata, string $key = 'onchain_metadata'): string
+    {
+        $collection = new Collection([
+            'policy_id' => 'abc123',
+            'asset_name' => '74657374',
+            $key => $metadata,
+        ]);
+
+        return $collection->filteredAsset()['parsed_image'];
     }
 
     /** @return array<string, array{string, string}> */
     public function for_image_src(): array
     {
-        $cid_v0 = 'Qm' . str_repeat('a', 44); // 46 chars total
-        $cid_v1 = 'baf' . str_repeat('b', 56); // 59 chars total
+        $cid_v0 = 'QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM';
+        $cid_v1 = 'bafkreidivzimqfqtoqxkrpge6bjyhlvxqs3rhe73owtmdulaxr5do5in7u';
 
         return [
             'https passthrough' => ['https://example.com/a.png', 'https://example.com/a.png'],
-            'ipfs scheme rewrite' => [
-                'ipfs://QmHash',
-                Collection::ASSETS_URL . '/QmHash',
+            'ipfs link' => ["ipfs://$cid_v0", "https://ipfs.filebase.io/ipfs/$cid_v0"],
+            'ipfs link with ipfs path' => ["ipfs://ipfs/$cid_v0", "https://ipfs.filebase.io/ipfs/$cid_v0"],
+            'ipfs link keeps its suffix' => [
+                "ipfs://$cid_v0/1.png?x=ipfs:/y",
+                "https://ipfs.filebase.io/ipfs/$cid_v0/1.png?x=ipfs:/y",
             ],
-            'bare CIDv0' => [$cid_v0, Collection::ASSETS_URL . $cid_v0],
-            'bare CIDv1' => [$cid_v1, Collection::ASSETS_URL . $cid_v1],
+            'ipfs link with nothing left' => ['ipfs://', ''],
+            'ipfs link with only the ipfs path' => ['ipfs://ipfs/', ''],
+            'bare CIDv0' => [$cid_v0, "https://ipfs.filebase.io/ipfs/$cid_v0"],
+            'bare CIDv1' => [$cid_v1, "https://ipfs.filebase.io/ipfs/$cid_v1"],
             'data uri passthrough' => ['data:image/png;base64,AAAA', 'data:image/png;base64,AAAA'],
             'unknown returns empty' => ['ftp://nope', ''],
             'empty returns empty' => ['', ''],
@@ -51,22 +63,129 @@ class CollectionTest extends TestCase
     }
 
     /** @dataProvider for_image_src */
-    public function test_get_image_src(string $link, string $expected): void
+    public function test_image_src(string $link, string $expected): void
     {
-        $this->assertSame($expected, $this->getImageSrc($link));
+        $this->assertSame($expected, $this->parsedImage(['image' => $link]));
     }
 
-    public function test_get_image_src_base64_flag(): void
+    /** @return array<string, array{mixed, string}> */
+    public function for_ipfs_gateway(): array
+    {
+        $default = 'https://ipfs.filebase.io/ipfs';
+
+        return [
+            'custom https base' => ['https://gateway.example.com/ipfs', 'https://gateway.example.com/ipfs'],
+            'trailing slashes and spaces' => [' https://example.com/ipfs// ', 'https://example.com/ipfs'],
+            'http with port' => ['http://127.0.0.1:8080/ipfs', 'http://127.0.0.1:8080/ipfs'],
+            'nested path' => ['https://example.com/a/b/ipfs', 'https://example.com/a/b/ipfs'],
+            'not a string' => [['https://gateway.example.com/ipfs'], $default],
+            'empty' => ['', $default],
+            'other scheme' => ['ftp://gateway.example.com/ipfs', $default],
+            'relative' => ['/ipfs', $default],
+            'no host' => ['https:///ipfs', $default],
+            'no ipfs path' => ['https://gateway.example.com', $default],
+            'path not ending in ipfs' => ['https://gateway.example.com/ipfs/x', $default],
+            'look-alike path' => ['https://gateway.example.com/myipfs', $default],
+            'query' => ['https://gateway.example.com/ipfs?key=1', $default],
+            'empty query' => ['https://gateway.example.com/ipfs?', $default],
+            'fragment' => ['https://gateway.example.com/ipfs#top', $default],
+            'empty fragment' => ['https://gateway.example.com/ipfs#', $default],
+            'credentials' => ['https://user:pass@gateway.example.com/ipfs', $default],
+            'user only' => ['https://user@gateway.example.com/ipfs', $default],
+            'subdomain template' => ['https://{cid}.ipfs.gateway.example.com', $default],
+        ];
+    }
+
+    /**
+     * @dataProvider for_ipfs_gateway
+     * @param mixed $gateway
+     */
+    public function test_ipfs_gateway_filter($gateway, string $expected): void
+    {
+        add_filter('cardanopress_ipfs_gateway', fn () => $gateway);
+
+        $this->assertSame($expected . '/QmHash', $this->parsedImage(['image' => 'ipfs://QmHash']));
+        $this->assertSame(
+            $expected . '/QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM',
+            $this->parsedImage(['image' => 'QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM'])
+        );
+    }
+
+    /** @return array<string, array{string, string}> */
+    public function for_stored_image(): array
+    {
+        $legacy = 'https://ipfs.blockfrost.dev/ipfs';
+        $filebase = 'https://ipfs.filebase.io/ipfs';
+        $cid_v0 = 'QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM';
+        $cid_v1 = 'bafkreidivzimqfqtoqxkrpge6bjyhlvxqs3rhe73owtmdulaxr5do5in7u';
+        $custom = 'https://gateway.example.com/ipfs';
+
+        return [
+            'legacy link' => ["$legacy/$cid_v0", "$custom/$cid_v0"],
+            'legacy link with ipfs path' => ["$legacy/ipfs/$cid_v0", "$custom/$cid_v0"],
+            'legacy link keeps its suffix' => ["$legacy/$cid_v0/1.png?a=b#c", "$custom/$cid_v0/1.png?a=b#c"],
+            'shipped default link' => ["$filebase/$cid_v1", "$custom/$cid_v1"],
+            'shipped default link with ipfs path' => ["$filebase/ipfs/$cid_v1", "$custom/$cid_v1"],
+            'legacy bare CIDv0' => ["$legacy$cid_v0", "$custom/$cid_v0"],
+            'legacy bare CIDv1' => ["$legacy$cid_v1", "$custom/$cid_v1"],
+            'legacy bare longer CIDv1' => ["{$legacy}{$cid_v1}abcd", "$custom/{$cid_v1}abcd"],
+            'legacy bare CID with path' => ["$legacy$cid_v0/1.png", "$custom/$cid_v0/1.png"],
+            'legacy bare CID with query' => ["$legacy$cid_v1?a=b", "$custom/$cid_v1?a=b"],
+            'legacy bare CID with fragment' => ["$legacy$cid_v1#c", "$custom/$cid_v1#c"],
+            'legacy look-alike CIDv1' => ["{$legacy}bafake", "{$legacy}bafake"],
+            'legacy short CIDv0' => [$legacy . substr($cid_v0, 0, 45), $legacy . substr($cid_v0, 0, 45)],
+            'legacy long CIDv0' => ["{$legacy}{$cid_v0}a", "{$legacy}{$cid_v0}a"],
+            'legacy uppercase CIDv1' => [$legacy . strtoupper($cid_v1), $legacy . strtoupper($cid_v1)],
+            'legacy base58 CIDv1' => [
+                "{$legacy}zb2rhe5P4gXftAwvA4eXQ5HJwsER2owDyS9sKaQRRVQPn93bA",
+                "{$legacy}zb2rhe5P4gXftAwvA4eXQ5HJwsER2owDyS9sKaQRRVQPn93bA",
+            ],
+            'shipped default bare CID' => ["$filebase$cid_v0", "$filebase$cid_v0"],
+            'look-alike host' => [
+                "https://ipfs.blockfrost.dev.example.com/ipfs/$cid_v0",
+                "https://ipfs.blockfrost.dev.example.com/ipfs/$cid_v0",
+            ],
+            'look-alike path' => ["{$legacy}x/$cid_v0", "{$legacy}x/$cid_v0"],
+            'other gateway' => ["https://other.example.com/ipfs/$cid_v0", "https://other.example.com/ipfs/$cid_v0"],
+            'https image' => ['https://example.com/a.png', 'https://example.com/a.png'],
+            'data uri' => ['data:image/png;base64,AAAA', 'data:image/png;base64,AAAA'],
+            'empty' => ['', ''],
+        ];
+    }
+
+    /** @dataProvider for_stored_image */
+    public function test_rewrite_stored_image(string $stored, string $expected): void
+    {
+        add_filter('cardanopress_ipfs_gateway', fn () => 'https://gateway.example.com/ipfs');
+
+        $this->assertSame($expected, Collection::rewriteStoredImage($stored));
+    }
+
+    public function test_rewrite_stored_image_to_the_shipped_default(): void
+    {
+        $cid = 'QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM';
+
+        $this->assertSame(
+            "https://ipfs.filebase.io/ipfs/$cid",
+            Collection::rewriteStoredImage("https://ipfs.blockfrost.dev/ipfs$cid")
+        );
+    }
+
+    public function test_image_src_joins_split_links(): void
+    {
+        $this->assertSame(
+            'https://ipfs.filebase.io/ipfs/QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM',
+            $this->parsedImage(['image' => ['ipfs://QmfUw3EJkD4zH9M6G', 'AUDm8Aag1hLy89YxX2xMUvVp97CnM']])
+        );
+    }
+
+    public function test_image_src_from_base64_logo(): void
     {
         $base64 = base64_encode('hello world');
 
-        $this->assertSame(
-            'data:image/png;base64,' . $base64,
-            $this->getImageSrc($base64, true)
-        );
-
-        // Without the flag, a bare base64 string is not treated as an image.
-        $this->assertSame('', $this->getImageSrc($base64, false));
+        $this->assertSame('data:image/png;base64,' . $base64, $this->parsedImage(['logo' => $base64], 'metadata'));
+        // A bare base64 string is only an image when it is a logo.
+        $this->assertSame('', $this->parsedImage(['image' => $base64]));
     }
 
     public function test_grab_handle_returns_name_for_handle_policy(): void
@@ -126,6 +245,6 @@ class CollectionTest extends TestCase
 
         $this->assertSame(5, $result['_quantity']);
         $this->assertSame('test', $result['packed_name']);
-        $this->assertSame(Collection::ASSETS_URL . '/QmHash', $result['parsed_image']);
+        $this->assertSame('https://ipfs.filebase.io/ipfs/QmHash', $result['parsed_image']);
     }
 }

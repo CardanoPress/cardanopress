@@ -17,6 +17,18 @@ class Profile extends AbstractProfile
     {
     }
 
+    /** @return mixed[] */
+    public function storedAssets(): array
+    {
+        return array_map(static function ($asset) {
+            if (is_array($asset) && isset($asset['parsed_image']) && is_string($asset['parsed_image'])) {
+                $asset['parsed_image'] = Collection::rewriteStoredImage($asset['parsed_image']);
+            }
+
+            return $asset;
+        }, parent::storedAssets());
+    }
+
     /** @return string[] */
     public function storedHandles(): array
     {

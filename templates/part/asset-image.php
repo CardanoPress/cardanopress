@@ -30,6 +30,8 @@ if (! $source && ! $label) {
                 src="<?php echo \PBWebDev\CardanoPress\Helpers\OutputHelper::escapeSrc($source); ?>"
                 alt="<?php echo esc_attr($label); ?>"
                 class="w-full"
+                loading="lazy"
+                decoding="async"
             >
         <?php else : ?>
             <div class="h-full p-4">

@@ -12,7 +12,13 @@ class Collection
     /** @var array<string, mixed> */
     private array $data;
 
-    public const ASSETS_URL = 'https://ipfs.blockfrost.dev/ipfs';
+    public const ASSETS_URL = 'https://ipfs.filebase.io/ipfs';
+    private const LEGACY_ASSETS_URL = 'https://ipfs.blockfrost.dev/ipfs';
+    /** Every gateway base a release has shipped as the default; add the old value when ASSETS_URL changes. */
+    private const KNOWN_ASSETS_URLS = [
+        self::LEGACY_ASSETS_URL,
+        'https://ipfs.filebase.io/ipfs',
+    ];
     public const ADA_HANDLE = [
         'mainnet' => 'f0ff48bbb7bbe9d59a40f1ce90e9e9d0ff5002ec48f232b49ca0fb9a',
         'testnet' => 'c21f8b778503fbcee295d6e633c125f70bcc16c897d8873163c6577e',
@@ -69,6 +75,30 @@ class Collection
         return apply_filters('cardanopress_collection_asset', $data, $quantity);
     }
 
+    /**
+     * Point a saved image link at the current gateway when it was built from a shipped default.
+     *
+     * Also repairs the links once saved for bare CIDs without the `/` after the legacy base.
+     * Links under any other base are returned unchanged.
+     */
+    public static function rewriteStoredImage(string $image): string
+    {
+        foreach (self::KNOWN_ASSETS_URLS as $base) {
+            if (str_starts_with($image, $base . '/')) {
+                return self::ipfsGateway() . '/' . self::withoutIpfsPath(substr($image, strlen($base) + 1));
+            }
+        }
+
+        $bareCid = '~\A' . preg_quote(self::LEGACY_ASSETS_URL, '~')
+            . '(Qm[1-9A-HJ-NP-Za-km-z]{44}|baf[a-z2-7]{56,})([/?#].*)?\z~s';
+
+        if (1 === preg_match($bareCid, $image, $matches)) {
+            return self::ipfsGateway() . '/' . $matches[1] . ($matches[2] ?? '');
+        }
+
+        return $image;
+    }
+
     public function grabHandle(): string
     {
         $data = $this->data;
@@ -105,18 +135,16 @@ class Collection
         }
 
         if (str_starts_with($link, "ipfs://")) {
-            return str_replace(
-                'ipfs:/',
-                self::ASSETS_URL,
-                $link,
-            );
+            $path = self::withoutIpfsPath(substr($link, strlen("ipfs://")));
+
+            return '' === $path ? '' : self::ipfsGateway() . '/' . $path;
         }
 
         if (
             (str_starts_with($link, "Qm") && 46 === strlen($link)) ||
             (str_starts_with($link, "baf") && 59 === strlen($link))
         ) {
-            return self::ASSETS_URL . $link;
+            return self::ipfsGateway() . '/' . $link;
         }
 
         if ($base64 && preg_match('/^([0-9a-zA-Z+\/]{4})*(([0-9a-zA-Z+\/]{2}==)|([0-9a-zA-Z+\/]{3}=))?$/', $link)) {
@@ -128,5 +156,32 @@ class Collection
         }
 
         return '';
+    }
+
+    /**
+     * The filtered gateway base, `<scheme>://<host>[:port][/path]/ipfs`, or the shipped default.
+     *
+     * Subdomain gateways (`<cid>.ipfs.<host>`) cannot be expressed as a base and are rejected.
+     */
+    private static function ipfsGateway(): string
+    {
+        $gateway = apply_filters('cardanopress_ipfs_gateway', self::ASSETS_URL);
+
+        if (! is_string($gateway)) {
+            return self::ASSETS_URL;
+        }
+
+        $gateway = rtrim(trim($gateway), '/');
+
+        if (1 !== preg_match('~\Ahttps?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[^\s?#\\\\]*)?/ipfs\z~', $gateway)) {
+            return self::ASSETS_URL;
+        }
+
+        return $gateway;
+    }
+
+    private static function withoutIpfsPath(string $path): string
+    {
+        return str_starts_with($path, 'ipfs/') ? substr($path, strlen('ipfs/')) : $path;
     }
 }
