@@ -158,11 +158,7 @@ class Collection
         return '';
     }
 
-    /**
-     * The filtered gateway base, `<scheme>://<host>[:port][/path]/ipfs`, or the shipped default.
-     *
-     * Subdomain gateways (`<cid>.ipfs.<host>`) cannot be expressed as a base and are rejected.
-     */
+    /** The filtered gateway base when it is valid, otherwise the shipped default. */
     private static function ipfsGateway(): string
     {
         $gateway = apply_filters('cardanopress_ipfs_gateway', self::ASSETS_URL);
@@ -173,11 +169,47 @@ class Collection
 
         $gateway = rtrim(trim($gateway), '/');
 
-        if (1 !== preg_match('~\Ahttps?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[^\s?#\\\\]*)?/ipfs\z~', $gateway)) {
-            return self::ASSETS_URL;
+        return self::isGatewayBase($gateway) ? $gateway : self::ASSETS_URL;
+    }
+
+    /**
+     * Accepts only `http(s)://<host>[:port][/path]/ipfs` with a DNS name, IPv4 or bracketed IPv6 host,
+     * a port of 1-65535, and no credentials, query, fragment or characters a URL must encode.
+     *
+     * Subdomain gateways (`<cid>.ipfs.<host>`) cannot be expressed as a base and are rejected.
+     */
+    private static function isGatewayBase(string $gateway): bool
+    {
+        if (1 === preg_match('/[^\x21-\x7E]|["<>\\\\^`{|}?#@]/', $gateway)) {
+            return false;
         }
 
-        return $gateway;
+        $parts = wp_parse_url($gateway);
+
+        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
+            return false;
+        }
+
+        $host = $parts['host'];
+        $port = $parts['port'] ?? null;
+        $path = $parts['path'] ?? '';
+
+        if (1 === preg_match('/\A\[(.+)\]\z/', $host, $ipv6)) {
+            $validHost = false !== filter_var($ipv6[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6);
+        } else {
+            $label = '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?';
+            $validHost = 1 === preg_match("/\A$label(?:\.$label)*\z/i", $host);
+        }
+
+        // The parser already fails on ports above 65535. Rebuilding from its parts rejects anything it read
+        // differently, such as an empty port.
+        $rebuilt = $parts['scheme'] . '://' . $host . (null === $port ? '' : ':' . $port) . $path;
+
+        return in_array($parts['scheme'], ['http', 'https'], true)
+            && $validHost
+            && (null === $port || $port >= 1)
+            && $rebuilt === $gateway
+            && ('/ipfs' === $path || str_ends_with($path, '/ipfs'));
     }
 
     private static function withoutIpfsPath(string $path): string

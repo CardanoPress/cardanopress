@@ -93,6 +93,22 @@ class CollectionTest extends TestCase
             'credentials' => ['https://user:pass@gateway.example.com/ipfs', $default],
             'user only' => ['https://user@gateway.example.com/ipfs', $default],
             'subdomain template' => ['https://{cid}.ipfs.gateway.example.com', $default],
+            'highest port' => ['https://example.com:65535/ipfs', 'https://example.com:65535/ipfs'],
+            'port zero' => ['https://example.com:0/ipfs', $default],
+            'port out of range' => ['https://example.com:99999/ipfs', $default],
+            'empty port' => ['https://example.com:/ipfs', $default],
+            'dots for a host' => ['https://../ipfs', $default],
+            'empty host label' => ['https://gateway..example.com/ipfs', $default],
+            'host label edged by a hyphen' => ['https://-gateway.example.com/ipfs', $default],
+            'IPv6 host' => ['http://[::1]:8080/ipfs', 'http://[::1]:8080/ipfs'],
+            'IPv6 host without brackets' => ['http://::1/ipfs', $default],
+            'invalid IPv6 host' => ['http://[zz::1]/ipfs', $default],
+            'percent-encoded path' => ['https://example.com/a%20b/ipfs', 'https://example.com/a%20b/ipfs'],
+            'control character in path' => ["https://example.com/a\x01b/ipfs", $default],
+            'space in path' => ['https://example.com/a b/ipfs', $default],
+            'quote in path' => ['https://example.com/a"b/ipfs', $default],
+            'angle brackets in path' => ['https://example.com/<a>/ipfs', $default],
+            'backslash in path' => ['https://example.com/a\\b/ipfs', $default],
         ];
     }
 
