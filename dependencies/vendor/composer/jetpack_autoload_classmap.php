@@ -42,59 +42,59 @@ return array(
 		'version' => '6.0.4',
 		'path'    => $vendorDir . '/automattic/jetpack-autoloader/src/ManifestGenerator.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Autoloader' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Autoloader' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-autoloader.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Autoloader_Handler' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Autoloader_Handler' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-autoloader-handler.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Autoloader_Locator' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Autoloader_Locator' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-autoloader-locator.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Container' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Container' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-container.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Hook_Manager' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Hook_Manager' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-hook-manager.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Latest_Autoloader_Guard' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Latest_Autoloader_Guard' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-latest-autoloader-guard.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Manifest_Reader' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Manifest_Reader' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-manifest-reader.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\PHP_Autoloader' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\PHP_Autoloader' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-php-autoloader.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Path_Processor' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Path_Processor' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-path-processor.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Plugin_Locator' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Plugin_Locator' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-plugin-locator.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Plugins_Handler' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Plugins_Handler' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-plugins-handler.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Shutdown_Handler' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Shutdown_Handler' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-shutdown-handler.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Version_Loader' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Version_Loader' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-version-loader.php'
 	),
-	'Automattic\\Jetpack\\Autoloader\\jpe4290ca39b6a618aad0efc7fc04443c7\\al6_0_4\\Version_Selector' => array(
+	'Automattic\\Jetpack\\Autoloader\\jp55496a3d2fa42bf298c10eb37cb1762a\\al6_0_4\\Version_Selector' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/jetpack-autoloader/class-version-selector.php'
 	),
@@ -1638,7 +1638,7 @@ return array(
 		'version' => '2.19.0.0',
 		'path'    => $vendorDir . '/cardanopress/framework/dependencies/classes/symfony/polyfill-php80/Resources/stubs/ValueError.php'
 	),
-	'ComposerAutoloaderInite4290ca39b6a618aad0efc7fc04443c7' => array(
+	'ComposerAutoloaderInit55496a3d2fa42bf298c10eb37cb1762a' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/composer/autoload_real.php'
 	),
@@ -1646,7 +1646,7 @@ return array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/composer/ClassLoader.php'
 	),
-	'Composer\\Autoload\\ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7' => array(
+	'Composer\\Autoload\\ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a' => array(
 		'version' => 'dev-main',
 		'path'    => $vendorDir . '/composer/autoload_static.php'
 	),
@@ -1789,5 +1789,21 @@ return array(
 	'Version_Selector' => array(
 		'version' => '6.0.4',
 		'path'    => $vendorDir . '/automattic/jetpack-autoloader/src/class-version-selector.php'
+	),
+	'cweagans\\Composer\\PatchEvent' => array(
+		'version' => 'dev-main',
+		'path'    => $vendorDir . '/cweagans/composer-patches/src/PatchEvent.php'
+	),
+	'cweagans\\Composer\\PatchEvents' => array(
+		'version' => 'dev-main',
+		'path'    => $vendorDir . '/cweagans/composer-patches/src/PatchEvents.php'
+	),
+	'cweagans\\Composer\\Patches' => array(
+		'version' => 'dev-main',
+		'path'    => $vendorDir . '/cweagans/composer-patches/src/Patches.php'
+	),
+	'cweagans\\Composer\\Tests\\PatchEventTest' => array(
+		'version' => 'dev-main',
+		'path'    => $vendorDir . '/cweagans/composer-patches/tests/PatchEventTest.php'
 	),
 );

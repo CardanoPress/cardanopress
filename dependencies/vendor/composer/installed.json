@@ -20,6 +20,11 @@
             },
             "time": "2020-10-27T07:22:41+00:00",
             "type": "library",
+            "extra": {
+                "patches_applied": {
+                    "Stop decoding at the end of the input": "patches/cborencode-stop-at-end-of-input.patch"
+                }
+            },
             "installation-source": "dist",
             "autoload": {
                 "psr-0": {
@@ -176,18 +181,69 @@
             "install-path": "../cardanopress/framework"
         },
         {
-            "name": "kermage/cardanophp",
-            "version": "v1.1.0",
-            "version_normalized": "1.1.0.0",
+            "name": "cweagans/composer-patches",
+            "version": "1.7.3",
+            "version_normalized": "1.7.3.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/kermage/CardanoPHP.git",
-                "reference": "ff98132f7d2a754ed2c9cea910e30cc428c26393"
+                "url": "https://github.com/cweagans/composer-patches.git",
+                "reference": "e190d4466fe2b103a55467dfa83fc2fecfcaf2db"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/kermage/CardanoPHP/zipball/ff98132f7d2a754ed2c9cea910e30cc428c26393",
-                "reference": "ff98132f7d2a754ed2c9cea910e30cc428c26393",
+                "url": "https://api.github.com/repos/cweagans/composer-patches/zipball/e190d4466fe2b103a55467dfa83fc2fecfcaf2db",
+                "reference": "e190d4466fe2b103a55467dfa83fc2fecfcaf2db",
+                "shasum": ""
+            },
+            "require": {
+                "composer-plugin-api": "^1.0 || ^2.0",
+                "php": ">=5.3.0"
+            },
+            "require-dev": {
+                "composer/composer": "~1.0 || ~2.0",
+                "phpunit/phpunit": "~4.6"
+            },
+            "time": "2022-12-20T22:53:13+00:00",
+            "type": "composer-plugin",
+            "extra": {
+                "class": "cweagans\\Composer\\Patches"
+            },
+            "installation-source": "dist",
+            "autoload": {
+                "psr-4": {
+                    "cweagans\\Composer\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "authors": [
+                {
+                    "name": "Cameron Eagans",
+                    "email": "me@cweagans.net"
+                }
+            ],
+            "description": "Provides a way to patch Composer packages.",
+            "support": {
+                "issues": "https://github.com/cweagans/composer-patches/issues",
+                "source": "https://github.com/cweagans/composer-patches/tree/1.7.3"
+            },
+            "install-path": "../cweagans/composer-patches"
+        },
+        {
+            "name": "kermage/cardanophp",
+            "version": "v1.1.1",
+            "version_normalized": "1.1.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/kermage/CardanoPHP.git",
+                "reference": "797646e792080b1ab1bc72a11915303eca936500"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/kermage/CardanoPHP/zipball/797646e792080b1ab1bc72a11915303eca936500",
+                "reference": "797646e792080b1ab1bc72a11915303eca936500",
                 "shasum": ""
             },
             "require": {
@@ -198,7 +254,7 @@
             "require-dev": {
                 "themeplate/tester": "^2.2"
             },
-            "time": "2026-07-22T02:16:00+00:00",
+            "time": "2026-12-05T01:00:44+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -218,11 +274,13 @@
             ],
             "support": {
                 "issues": "https://github.com/kermage/CardanoPHP/issues",
-                "source": "https://github.com/kermage/CardanoPHP/tree/v1.1.0"
+                "source": "https://github.com/kermage/CardanoPHP/tree/v1.1.1"
             },
             "install-path": "../kermage/cardanophp"
         }
     ],
     "dev": true,
-    "dev-package-names": []
+    "dev-package-names": [
+        "cweagans/composer-patches"
+    ]
 }

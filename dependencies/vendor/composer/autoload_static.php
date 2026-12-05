@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7
+class ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a
 {
     public static $files = array (
         '1adb4ff695388b04d573ca23d2979f89' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/compatibility.php',
@@ -457,9 +457,9 @@ class ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInite4290ca39b6a618aad0efc7fc04443c7::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a::$classMap;
 
         }, null, ClassLoader::class);
     }
