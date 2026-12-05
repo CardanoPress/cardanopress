@@ -40,3 +40,5 @@ require_once $_tests_dir . '/includes/functions.php';
 
 // Start up the WP testing environment.
 require $_tests_dir . '/includes/bootstrap.php';
+
+\Tests\OfflineHttp::register();
