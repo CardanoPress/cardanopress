@@ -108,7 +108,14 @@ class StakeProof
             return false;
         }
 
-        $hash = sodium_crypto_generichash($keyData[-2]->get_byte_string(), '', self::HASH_LENGTH);
+        /** @var mixed $publicKey The bundled CBOR library mistypes this getter as returning null. */
+        $publicKey = $keyData[-2]->get_byte_string();
+
+        if (! is_string($publicKey)) {
+            return false;
+        }
+
+        $hash = sodium_crypto_generichash($publicKey, '', self::HASH_LENGTH);
 
         return hash_equals(substr($stake, 1), $hash);
     }

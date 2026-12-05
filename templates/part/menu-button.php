@@ -16,8 +16,10 @@ if (empty($text)) {
     $text = 'Wallet ' . ($favoriteHandle ?: $trimmedAddress);
 }
 
+$textJson = wp_json_encode((string) $text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
 ?>
 
 <button x-on:click="openDropdown = !openDropdown">
-    <span x-text="<?php echo esc_attr('getWalletHandle(' . wp_json_encode((string) $text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ')'); ?>"><?php echo esc_html($text); ?></span>
+    <span x-text="<?php echo esc_attr('getWalletHandle(' . $textJson . ')'); ?>"><?php echo esc_html($text); ?></span>
 </button>

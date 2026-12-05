@@ -9,7 +9,6 @@ namespace Tests\Integration;
 use CardanoPress\Foundation\AbstractSanitizer;
 use CardanoPress\Interfaces\TemplatesInterface;
 use CardanoPress\TemplateLoader;
-use CardanoPress\Traits\HasTemplateShortcodes;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Shortcode;
 use PBWebDev\CardanoPress\TemplateLoader as PluginTemplateLoader;
@@ -17,6 +16,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
 use Tests\LoadDependencies;
+use Tests\TemplateShortcodes;
 use WP_UnitTestCase;
 
 class ShortcodeSecurityTest extends WP_UnitTestCase
@@ -40,7 +40,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
 
     public function tearDown(): void
     {
-        foreach (glob($this->dir . '/{,part/}*.php', GLOB_BRACE) as $file) {
+        foreach (glob($this->dir . '/{,part/}*.php', GLOB_BRACE) ?: [] as $file) {
             unlink($file);
         }
 
@@ -88,24 +88,9 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         return (string) ob_get_clean();
     }
 
-    private function shortcode(): object
+    private function shortcode(): TemplateShortcodes
     {
-        $class = new class () {
-            use HasTemplateShortcodes;
-
-            public function __construct()
-            {
-            }
-
-            public function useTemplates(TemplatesInterface $templates): void
-            {
-                $this->setTemplates($templates);
-            }
-        };
-
-        $class->useTemplates($this->templates($this->dir . '/'));
-
-        return $class;
+        return new TemplateShortcodes($this->templates($this->dir . '/'));
     }
 
     public function test_file_variable_cannot_change_included_path(): void
@@ -234,10 +219,10 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $contributor = self::factory()->user->create(['role' => 'contributor']);
 
         foreach ([$this->shortcode(), $this->pluginShortcode()] as $shortcode) {
-            $GLOBALS['post'] = get_post(self::factory()->post->create(['post_author' => $admin]));
+            $GLOBALS['post'] = self::factory()->post->create_and_get(['post_author' => $admin]);
             $this->assertStringContainsString('x-if', $shortcode->doTemplateIf(['condition' => 'a.b'], 'x'));
 
-            $GLOBALS['post'] = get_post(self::factory()->post->create(['post_author' => $contributor]));
+            $GLOBALS['post'] = self::factory()->post->create_and_get(['post_author' => $contributor]);
             $this->assertSame('', $shortcode->doTemplateIf(['condition' => 'a.b'], 'x'));
         }
     }
@@ -316,6 +301,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $html = (string) ob_get_clean();
 
         $this->assertSame(1, preg_match('/x-data="([^"]*)"/', $html, $matches));
+        assert(isset($matches[1]));
 
         $decoded = html_entity_decode($matches[1]);
         $slash = chr(92);
@@ -328,6 +314,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $html = (string) ob_get_clean();
 
         $this->assertSame(1, preg_match('/x-data="([^"]*)"/', $html, $matches));
+        assert(isset($matches[1]));
         $expected = '{type:"' . $slash . 'u0022});alert(1);({' . $slash . 'u0022"}';
         $this->assertSame($expected, html_entity_decode($matches[1]));
     }

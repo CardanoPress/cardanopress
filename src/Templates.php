@@ -9,7 +9,6 @@ namespace PBWebDev\CardanoPress;
 
 use CardanoPress\Foundation\AbstractTemplates;
 use CardanoPress\Traits\HasPageTemplates;
-use WP_Error;
 use WP_Post;
 
 class Templates extends AbstractTemplates
@@ -85,6 +84,6 @@ class Templates extends AbstractTemplates
             ],
         ]);
 
-        return $post instanceof WP_Error ? 0 : $post;
+        return $post;
     }
 }

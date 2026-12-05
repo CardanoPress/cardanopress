@@ -175,7 +175,7 @@ class AdminAction implements HookInterface
 
         $host = $parts['host'] ?? '';
 
-        if (! is_string($host) || '' === $host) {
+        if ('' === $host) {
             return false;
         }
 

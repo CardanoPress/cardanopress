@@ -43,7 +43,10 @@ class StakeProofTest extends WP_UnitTestCase
 
     private function bech32(string $prefix, string $bytes): string
     {
-        return Bech32::encode($prefix, Bech32::toWords(array_values(unpack('C*', $bytes))), 1000);
+        $values = unpack('C*', $bytes);
+        assert(is_array($values));
+
+        return Bech32::encode($prefix, Bech32::toWords(array_values($values)), 1000);
     }
 
     /** @return array{string, string} Hex encoded COSE_Sign1 and COSE_Key. */
@@ -55,12 +58,12 @@ class StakeProofTest extends WP_UnitTestCase
             'address' => new CBORByteString($protectedAddress),
         ]));
         $payload = new CBORByteString($message);
-        $structure = CBOREncoder::encode(['Signature1', $protected, new CBORByteString(''), $payload]);
-        $signature = sodium_crypto_sign_detached($structure, $secretKey);
+        $structure = (string) CBOREncoder::encode(['Signature1', $protected, new CBORByteString(''), $payload]);
+        $signature = new CBORByteString(sodium_crypto_sign_detached($structure, $secretKey));
 
         return [
-            bin2hex(CBOREncoder::encode([$protected, ['hashed' => false], $payload, new CBORByteString($signature)])),
-            bin2hex(CBOREncoder::encode([1 => 1, 3 => -8, -1 => 6, -2 => new CBORByteString($publicKey)])),
+            bin2hex((string) CBOREncoder::encode([$protected, ['hashed' => false], $payload, $signature])),
+            bin2hex((string) CBOREncoder::encode([1 => 1, 3 => -8, -1 => 6, -2 => new CBORByteString($publicKey)])),
         ];
     }
 
@@ -183,7 +186,7 @@ class StakeProofTest extends WP_UnitTestCase
     {
         [$signature] = $this->sign($this->stakeSecret, "\xE1" . $this->stakeHash);
         $wallet = $this->baseAddress($this->paymentHash, $this->stakeHash);
-        $shortKey = bin2hex(CBOREncoder::encode([
+        $shortKey = bin2hex((string) CBOREncoder::encode([
             1 => 1,
             3 => -8,
             -1 => 6,

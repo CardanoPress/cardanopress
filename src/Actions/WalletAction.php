@@ -162,9 +162,7 @@ class WalletAction implements HookInterface
             return '';
         }
 
-        $value = wp_unslash($_POST[$key]);
-
-        return is_string($value) ? sanitize_text_field($value) : '';
+        return sanitize_text_field(wp_unslash($_POST[$key]));
     }
 
     /**

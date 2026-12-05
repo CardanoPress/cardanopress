@@ -14,7 +14,8 @@ if (empty($type)) {
 }
 
 $inAda = empty($format) || $format === 'ADA';
+$typeJson = wp_json_encode((string) $type, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 
 ?>
 
-<span x-text="<?php echo esc_attr('balanceValue(' . wp_json_encode((string) $type, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ', ' . ($inAda ? 'true' : 'false') . ')'); ?>"></span>
+<span x-text="<?php echo esc_attr('balanceValue(' . $typeJson . ', ' . ($inAda ? 'true' : 'false') . ')'); ?>"></span>

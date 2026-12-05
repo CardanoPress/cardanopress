@@ -24,6 +24,7 @@ use PBWebDev\CardanoPress\Profile;
 use ReflectionProperty;
 use Tests\LoadDependencies;
 use WP_Ajax_UnitTestCase;
+use WP_User;
 use WPAjaxDieContinueException;
 use WPAjaxDieStopException;
 
@@ -80,7 +81,10 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $application);
     }
 
-    /** @param array<string, mixed> $post */
+    /**
+     * @param array<string, mixed> $post
+     * @return array<mixed>
+     */
     private function call(object $target, string $method, array $post = []): array
     {
         $_POST = $post;
@@ -100,7 +104,9 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
             ob_end_clean();
         }
 
-        $decoded = json_decode($this->_last_response, true);
+        /** @var string $response Filled by the AJAX die handler during the call. */
+        $response = $this->_last_response;
+        $decoded = json_decode($response, true);
 
         return is_array($decoded) ? $decoded : [];
     }
@@ -110,11 +116,30 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         return new WalletAction();
     }
 
-    private function signIn(int $userId): void
+    private function signIn(int $userId): Profile
     {
         wp_set_current_user($userId);
         $this->profile = new Profile(wp_get_current_user());
         $_REQUEST['_ajax_nonce'] = wp_create_nonce(WalletAction::getNonce());
+
+        return $this->profile;
+    }
+
+    /** @param array<string, mixed> $args */
+    private function createUser(array $args = []): int
+    {
+        $userId = self::factory()->user->create($args);
+        assert(is_int($userId));
+
+        return $userId;
+    }
+
+    private function userData(int $userId): WP_User
+    {
+        $user = get_userdata($userId);
+        assert($user instanceof WP_User);
+
+        return $user;
     }
 
     /** @return array{string, string} Nonce and message from a fresh challenge. */
@@ -127,7 +152,10 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     private function bech32(string $prefix, string $bytes): string
     {
-        return Bech32::encode($prefix, Bech32::toWords(array_values(unpack('C*', $bytes))), 1000);
+        $values = unpack('C*', $bytes);
+        assert(is_array($values));
+
+        return Bech32::encode($prefix, Bech32::toWords(array_values($values)), 1000);
     }
 
     /** @return array{stake: string, wallet: string, secret: string, hash: string} */
@@ -144,7 +172,10 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         ];
     }
 
-    /** @param array{stake: string, wallet: string, secret: string, hash: string} $account */
+    /**
+     * @param array{stake: string, wallet: string, secret: string, hash: string} $account
+     * @return array<string, string>
+     */
     private function loginPost(array $account, string $token, ?string $message = null): array
     {
         $message ??= CoreAction::challengeMessage($token);
@@ -152,10 +183,10 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $address = new CBORByteString("\xE1" . $account['hash']);
         $protected = new CBORByteString(CBOREncoder::encode([1 => -8, 'address' => $address]));
         $payload = new CBORByteString($message);
-        $structure = CBOREncoder::encode(['Signature1', $protected, new CBORByteString(''), $payload]);
+        $structure = (string) CBOREncoder::encode(['Signature1', $protected, new CBORByteString(''), $payload]);
         $signature = new CBORByteString(sodium_crypto_sign_detached($structure, $account['secret']));
-        $sign1 = bin2hex(CBOREncoder::encode([$protected, ['hashed' => false], $payload, $signature]));
-        $key = bin2hex(CBOREncoder::encode([1 => 1, 3 => -8, -1 => 6, -2 => new CBORByteString($publicKey)]));
+        $sign1 = bin2hex((string) CBOREncoder::encode([$protected, ['hashed' => false], $payload, $signature]));
+        $key = bin2hex((string) CBOREncoder::encode([1 => 1, 3 => -8, -1 => 6, -2 => new CBORByteString($publicKey)]));
 
         return [
             'query_network' => 'mainnet',
@@ -261,7 +292,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     public function test_preregistered_user_with_an_email_and_no_marker_is_refused(): void
     {
         $account = $this->account();
-        $userId = self::factory()->user->create([
+        $userId = $this->createUser([
             'user_login' => md5($account['stake']),
             'user_email' => 'squatter@example.org',
         ]);
@@ -280,7 +311,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         global $wpdb;
 
         $account = $this->account();
-        $userId = self::factory()->user->create(['user_login' => md5($account['stake'])]);
+        $userId = $this->createUser(['user_login' => md5($account['stake'])]);
         $wpdb->update($wpdb->users, ['user_email' => ''], ['ID' => $userId]);
         clean_user_cache($userId);
         [$token] = $this->challenge();
@@ -295,7 +326,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     public function test_legacy_user_connected_to_the_stake_is_accepted_and_marked(): void
     {
         $account = $this->account();
-        $userId = self::factory()->user->create([
+        $userId = $this->createUser([
             'user_login' => md5($account['stake']),
             'user_email' => 'legacy@example.org',
         ]);
@@ -323,8 +354,8 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     private function connectedUser(string $network, string ...$roles): Profile
     {
-        $userId = self::factory()->user->create(['role' => 'subscriber']);
-        $user = get_userdata($userId);
+        $userId = $this->createUser(['role' => 'subscriber']);
+        $user = $this->userData($userId);
 
         foreach ($roles as $role) {
             $user->add_role($role);
@@ -334,12 +365,13 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         update_user_meta($userId, 'cardanopress_connected_wallet', 'addr1test');
         update_user_meta($userId, 'cardanopress_connected_stake', 'stake1test');
 
-        return new Profile(get_userdata($userId));
+        return new Profile($this->userData($userId));
     }
 
+    /** @return string[] */
     private function roles(Profile $profile): array
     {
-        return get_userdata($profile->getData('ID'))->roles;
+        return $this->userData($profile->getData('ID'))->roles;
     }
 
     public function test_asset_roles_are_kept_when_a_blockfrost_call_fails(): void
@@ -452,7 +484,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         wp_schedule_event(time() + 600, 'daily', CoreAction::RECHECK_HOOK);
 
         $core->scheduleRecheck();
-        $this->assertSame('hourly', wp_get_scheduled_event(CoreAction::RECHECK_HOOK)->schedule);
+        $this->assertSame('hourly', wp_get_schedule(CoreAction::RECHECK_HOOK));
 
         $next = wp_next_scheduled(CoreAction::RECHECK_HOOK);
         $core->scheduleRecheck();
@@ -460,7 +492,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
         wp_clear_scheduled_hook(CoreAction::RECHECK_HOOK);
         $core->scheduleRecheck();
-        $this->assertSame('hourly', wp_get_scheduled_event(CoreAction::RECHECK_HOOK)->schedule);
+        $this->assertSame('hourly', wp_get_schedule(CoreAction::RECHECK_HOOK));
     }
 
     public function test_padded_and_standard_base64_variants_of_a_token_are_refused(): void
@@ -473,6 +505,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         } while (false === strpbrk($token, '-_'));
 
         $raw = base64_decode(strtr($token, '-_', '+/'), true);
+        assert(is_string($raw));
 
         $this->assertTrue(WalletAction::isFreshChallenge($token));
         $this->assertFalse(WalletAction::isFreshChallenge(strtr($token, '-_', '+/')));
@@ -507,7 +540,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     public function test_sync_is_throttled_per_user(): void
     {
-        $this->signIn(self::factory()->user->create());
+        $this->signIn($this->createUser());
 
         $first = $this->call($this->wallet(), 'syncUserAssets', ['_ajax_nonce' => $_REQUEST['_ajax_nonce']]);
         $second = $this->call($this->wallet(), 'syncUserAssets', ['_ajax_nonce' => $_REQUEST['_ajax_nonce']]);
@@ -520,7 +553,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     public function test_account_details_refuse_an_address_that_is_not_the_users_own(): void
     {
         Blockfrost::useProjectIds('mainnet_test', 'testnet_test');
-        $userId = self::factory()->user->create();
+        $userId = $this->createUser();
         $own = 'stake1' . str_repeat('p', 50);
 
         // No connected stake: the posted address must not be used as a fallback.
@@ -554,16 +587,16 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     public function test_handle_must_be_one_the_user_holds(): void
     {
-        $this->signIn(self::factory()->user->create());
-        $this->profile->saveHandles(['$alice']);
+        $profile = $this->signIn($this->createUser());
+        $profile->saveHandles(['$alice']);
         $nonce = $_REQUEST['_ajax_nonce'];
 
         $refused = $this->call($this->wallet(), 'saveUserHandle', ['_ajax_nonce' => $nonce, 'ada_handle' => '$bob']);
         $this->assertFalse($refused['success']);
-        $this->assertSame('', $this->profile->getFavoriteHandle());
+        $this->assertSame('', $profile->getFavoriteHandle());
 
         $accepted = $this->call($this->wallet(), 'saveUserHandle', ['_ajax_nonce' => $nonce, 'ada_handle' => '$alice']);
         $this->assertTrue($accepted['success']);
-        $this->assertSame('$alice', $this->profile->getFavoriteHandle());
+        $this->assertSame('$alice', $profile->getFavoriteHandle());
     }
 }
