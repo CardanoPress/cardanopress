@@ -127,7 +127,7 @@ class InstallerTest extends WP_UnitTestCase
         $this->assertSame($dismissible, '' === $dismissedNotice);
     }
 
-    public function test_network_admin_shutdown_notice_is_only_for_network_plugin_managers(): void
+    public function test_network_admin_shutdown_notice_is_hidden_from_site_administrators(): void
     {
         set_current_screen('dashboard-network');
 
