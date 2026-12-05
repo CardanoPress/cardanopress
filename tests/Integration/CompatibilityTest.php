@@ -69,7 +69,7 @@ class CompatibilityTest extends TestCase
     public function test_theme_true_when_loopback_succeeds(): void
     {
         $cb = static fn () => ['body' => '', 'response' => ['code' => 200]];
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $result = Utils::invoke_inaccessible_method($this->subject, 'theme');
         remove_filter('pre_http_request', $cb, 10);
 
@@ -79,7 +79,7 @@ class CompatibilityTest extends TestCase
     public function test_theme_false_when_loopback_fails(): void
     {
         $cb = static fn () => new \WP_Error('loopback', 'blocked');
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $result = Utils::invoke_inaccessible_method($this->subject, 'theme');
         remove_filter('pre_http_request', $cb, 10);
 
@@ -89,7 +89,7 @@ class CompatibilityTest extends TestCase
     public function test_run_sets_activated_when_theme_fails(): void
     {
         $cb = static fn () => new \WP_Error('loopback', 'blocked');
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $this->subject->run();
         remove_filter('pre_http_request', $cb, 10);
 
@@ -99,7 +99,7 @@ class CompatibilityTest extends TestCase
     public function test_run_proceeds_past_theme_when_succeeds(): void
     {
         $cb = static fn () => ['body' => '', 'response' => ['code' => 200]];
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $this->subject->run();
         remove_filter('pre_http_request', $cb, 10);
 
@@ -113,7 +113,7 @@ class CompatibilityTest extends TestCase
         }
 
         $cb = static fn () => ['body' => '', 'response' => ['code' => 200]];
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $this->subject->run();
         remove_filter('pre_http_request', $cb, 10);
 
@@ -127,7 +127,7 @@ class CompatibilityTest extends TestCase
         }
 
         $cb = static fn () => ['body' => '', 'response' => ['code' => 200]];
-        add_filter('pre_http_request', $cb, 10, 3);
+        add_filter('pre_http_request', $cb);
         $this->subject->run();
         remove_filter('pre_http_request', $cb, 10);
 
