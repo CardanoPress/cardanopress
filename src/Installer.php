@@ -37,6 +37,7 @@ class Installer extends AbstractInstaller
         add_action('plugins_loaded', [$this, 'loaded'], -1);
         add_action('admin_notices', [$this, 'noticeApplicationNotReady']);
         add_action('admin_notices', [$this, 'noticeBlockfrostShutdown']);
+        add_action('network_admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('admin_notices', [$this, 'noticePluginReview']);
         add_action('admin_notices', [$this, 'noticePossibleIssues']);
         add_action('wp_ajax_cardanopress_compatibility_check', [$this, 'compatibilityCheckAction']);
@@ -89,7 +90,7 @@ class Installer extends AbstractInstaller
      */
     public function noticeBlockfrostShutdown(): void
     {
-        if (! current_user_can('activate_plugins')) {
+        if (! current_user_can(is_network_admin() ? 'manage_network_plugins' : 'activate_plugins')) {
             return;
         }
 
