@@ -10,6 +10,7 @@ use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Installer;
 use Tests\LoadDependencies;
 use WP_UnitTestCase;
+use WP_User;
 
 class InstallerTest extends WP_UnitTestCase
 {
@@ -25,10 +26,18 @@ class InstallerTest extends WP_UnitTestCase
         }
     }
 
-    private function shutdownNotice(string $phpVersion, string $role = 'administrator', bool $dismissed = false): string
-    {
+    private function shutdownNotice(
+        string $phpVersion,
+        string $role = 'administrator',
+        bool $dismissed = false,
+        string $extraCapability = ''
+    ): string {
         $userId = self::factory()->user->create(['role' => $role]);
         assert(is_int($userId));
+
+        if ('' !== $extraCapability) {
+            (new WP_User($userId))->add_cap($extraCapability);
+        }
 
         wp_set_current_user($userId);
 
@@ -89,5 +98,61 @@ class InstallerTest extends WP_UnitTestCase
     public function test_shutdown_notice_is_only_for_administrators(): void
     {
         $this->assertSame('', $this->shutdownNotice('7.4.33', 'subscriber'));
+    }
+
+    public function test_network_admin_shutdown_notice_has_the_same_text(): void
+    {
+        $siteNotice = $this->shutdownNotice('7.4.33', 'administrator', false, 'manage_network_plugins');
+
+        set_current_screen('dashboard-network');
+
+        $networkNotice = $this->shutdownNotice('7.4.33', 'administrator', false, 'manage_network_plugins');
+
+        $this->assertNotSame('', $networkNotice);
+        $this->assertSame($siteNotice, $networkNotice);
+    }
+
+    /** @dataProvider for_php_version */
+    public function test_network_admin_shutdown_notice_is_dismissible_only_from_php_8_2(
+        string $phpVersion,
+        bool $dismissible
+    ): void {
+        set_current_screen('dashboard-network');
+
+        $notice = $this->shutdownNotice($phpVersion, 'subscriber', false, 'manage_network_plugins');
+        $dismissedNotice = $this->shutdownNotice($phpVersion, 'subscriber', true, 'manage_network_plugins');
+
+        $this->assertNotSame('', $notice);
+        $this->assertSame($dismissible, false !== strpos($notice, 'is-dismissible'));
+        $this->assertSame($dismissible, '' === $dismissedNotice);
+    }
+
+    public function test_network_admin_shutdown_notice_is_hidden_from_site_administrators(): void
+    {
+        set_current_screen('dashboard-network');
+
+        $this->assertSame('', $this->shutdownNotice('7.4.33'));
+    }
+
+    public function test_only_the_shutdown_notice_is_hooked_to_network_admin(): void
+    {
+        $installer = new Installer(new Application(CARDANOPRESS_FILE));
+        $installer->setupHooks();
+
+        $notices = [
+            'noticeApplicationNotReady',
+            'noticeBlockfrostShutdown',
+            'noticePluginReview',
+            'noticePossibleIssues',
+        ];
+
+        foreach ($notices as $notice) {
+            $this->assertNotFalse(has_action('admin_notices', [$installer, $notice]), $notice);
+            $this->assertSame(
+                'noticeBlockfrostShutdown' === $notice,
+                false !== has_action('network_admin_notices', [$installer, $notice]),
+                $notice
+            );
+        }
     }
 }
