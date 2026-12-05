@@ -16,3 +16,9 @@ parameters:
     - dependencies
   dynamicConstantNames:
     - CARDANOPRESS_FILE
+  ignoreErrors:
+    # The return after wp_send_json_error() stops the wallet login and connect
+    # handlers in case a filtered die handler returns instead of exiting.
+    -
+      identifier: deadCode.unreachable
+      path: src/Actions/WalletAction.php
