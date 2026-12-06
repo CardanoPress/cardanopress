@@ -30,18 +30,28 @@ composer run test
 
 The tests drop and recreate the WordPress tables in the configured database on every run, so give them a database of their own.
 
+The plugin also runs on a WordPress network, where a site administrator does not hold every capability that a single-site administrator does: `unfiltered_html`, and `activate_plugins` unless the network enables the Plugins menu for site administrators, belong to the super admin. Run the tests as a network too whenever you touch code that checks a capability:
+
+```sh
+WP_MULTISITE=1 composer run test
+```
+
+Both runs use the same database. A test that is only meaningful on one of the two skips itself on the other.
+
 Use `composer install`, never `composer update`, for day-to-day work, so the locked tools stay in place.
 
 ### Continuous integration
 
-The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version, each with a MariaDB service container. Each job runs `composer install` from the lock and `composer run setup` against that database, then:
+The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version, each with a MariaDB service container, plus the multisite jobs below. Each job runs `composer install` from the lock and `composer run setup` against that database, then:
 
 - `composer run lint` and `composer run analyse` on PHP 7.4 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release.
 - `composer run test` on PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6, every released minor version that `composer.json` allows.
 
+Two more jobs, `PHP 7.4 multisite` and `PHP 8.6 multisite`, run `composer run test` as a WordPress network (`WP_MULTISITE: 1`). They skip lint and analyse, which do not depend on it. Those are the oldest and the newest supported PHP versions, the same pair that runs lint and analyse. Keeping a network run in CI stops the capability checks from regressing unseen, for the cost of two more jobs per run.
+
 The jobs set PHP up with `shivammathur/setup-php`, which uses the development `php.ini` with `memory_limit=-1` and the latest Composer 2 release.
 
-To read a result, open the pull request's checks, or the run under the repository's Actions tab. Each job is listed as `Checks / PHP <version>`, and each step is labelled `Run <command>`, so a failed step is the command to rerun locally on that PHP version. From a terminal:
+To read a result, open the pull request's checks, or the run under the repository's Actions tab. Each job is listed as `Checks / PHP <version>`, or `Checks / PHP <version> multisite`, and each step is labelled `Run <command>`, so a failed step is the command to rerun locally on that PHP version. From a terminal:
 
 ```sh
 gh run list --workflow checks.yml --branch <branch>
