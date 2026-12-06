@@ -1,0 +1,62 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.2', '8.3', '8.4', '8.5', '8.6']
+        include:
+          - php: '7.4'
+            static: true
+          - php: '8.6'
+            static: true
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          ini-file: development
+          coverage: none
+          extensions: mbstring, mysqli
+          tools: composer:v2
+
+      - run: composer install --no-interaction --no-progress
+
+      - run: composer run setup -- --db-host=127.0.0.1 --db-name=wordpress_test --db-user=root --db-pass=root --db-creation=false
+
+      - if: matrix.static
+        run: composer run lint
+
+      - if: matrix.static
+        run: composer run analyse
+
+      - run: composer run test

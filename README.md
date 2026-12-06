@@ -112,13 +112,15 @@ composer install
 cd dependencies && composer install && cd ..
 
 # Set up the WordPress test library (requires a MySQL/MariaDB database)
-composer exec themeplate setup -- --db-name=wordpress_test --db-user=root --db-pass=root
+composer run setup -- --db-name=wordpress_test --db-user=root --db-pass=root
 
 # Run the test suite, linter and static analysis
 composer test
 composer lint
 composer analyse
 ```
+
+See [CONTRIBUTING.md](https://github.com/CardanoPress/cardanopress/blob/main/CONTRIBUTING.md) for the pinned tools and WordPress version, and for the CI checks.
 
 The front-end assets in `assets/` are built with Vite via pnpm (`pnpm install && pnpm run build`).
 
