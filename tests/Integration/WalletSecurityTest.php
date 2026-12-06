@@ -23,6 +23,7 @@ use PBWebDev\CardanoPress\Blockfrost;
 use PBWebDev\CardanoPress\Profile;
 use ReflectionProperty;
 use Tests\LoadDependencies;
+use Tests\MakesAccessible;
 use WP_Ajax_UnitTestCase;
 use WP_User;
 use WPAjaxDieContinueException;
@@ -31,6 +32,7 @@ use WPAjaxDieStopException;
 class WalletSecurityTest extends WP_Ajax_UnitTestCase
 {
     use LoadDependencies;
+    use MakesAccessible;
 
     /** @var array<string, mixed> */
     private array $options = [];
@@ -78,7 +80,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $application->method('isReady')->willReturn(true);
         $application->method('userProfile')->willReturnCallback(fn () => $test->profile);
 
-        (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $application);
+        $this->accessible(new ReflectionProperty(Application::class, 'instance'))->setValue(null, $application);
     }
 
     /**

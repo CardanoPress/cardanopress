@@ -16,12 +16,14 @@ use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
 use Tests\LoadDependencies;
+use Tests\MakesAccessible;
 use Tests\TemplateShortcodes;
 use WP_UnitTestCase;
 
 class ShortcodeSecurityTest extends WP_UnitTestCase
 {
     use LoadDependencies;
+    use MakesAccessible;
 
     private string $dir;
 
@@ -40,7 +42,9 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
 
     public function tearDown(): void
     {
-        foreach (glob($this->dir . '/{,part/}*.php', GLOB_BRACE) ?: [] as $file) {
+        $files = array_merge(glob($this->dir . '/*.php') ?: [], glob($this->dir . '/part/*.php') ?: []);
+
+        foreach ($files as $file) {
             unlink($file);
         }
 
@@ -239,8 +243,8 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
 
         $shortcode = (new ReflectionClass(Shortcode::class))->newInstanceWithoutConstructor();
 
-        (new ReflectionProperty(Shortcode::class, 'application'))->setValue($shortcode, $application);
-        (new ReflectionProperty(Shortcode::class, 'templates'))->setValue(
+        $this->accessible(new ReflectionProperty(Shortcode::class, 'application'))->setValue($shortcode, $application);
+        $this->accessible(new ReflectionProperty(Shortcode::class, 'templates'))->setValue(
             $shortcode,
             $this->templates($this->dir . '/')
         );
@@ -275,8 +279,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $this->assertSame('', $this->pluginShortcode('secret')->doOption(['key' => 'payment_address']));
         $this->assertSame('', $this->pluginShortcode()->doOption(['key' => 'recaptcha_key']));
 
-        $method = new ReflectionMethod(Shortcode::class, 'publicOptions');
-        $method->setAccessible(true);
+        $method = $this->accessible(new ReflectionMethod(Shortcode::class, 'publicOptions'));
 
         $onKeys = $method->invoke($this->pluginShortcode('secret'));
         $offKeys = $method->invoke($this->pluginShortcode());
