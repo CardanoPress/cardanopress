@@ -30,10 +30,15 @@ class InstallerTest extends WP_UnitTestCase
         string $phpVersion,
         string $role = 'administrator',
         bool $dismissed = false,
-        string $extraCapability = ''
+        string $extraCapability = '',
+        bool $superAdmin = false
     ): string {
         $userId = self::factory()->user->create(['role' => $role]);
         assert(is_int($userId));
+
+        if ($superAdmin && is_multisite()) {
+            grant_super_admin($userId);
+        }
 
         if ('' !== $extraCapability) {
             (new WP_User($userId))->add_cap($extraCapability);
@@ -62,9 +67,15 @@ class InstallerTest extends WP_UnitTestCase
         return (string) ob_get_clean();
     }
 
+    /** On a network, the super admin is the administrator who holds `activate_plugins`. */
+    private function administratorNotice(string $phpVersion, bool $dismissed = false): string
+    {
+        return $this->shutdownNotice($phpVersion, 'administrator', $dismissed, '', true);
+    }
+
     public function test_shutdown_notice_names_the_dates_and_the_next_requirements(): void
     {
-        $notice = $this->shutdownNotice('7.4.33');
+        $notice = $this->administratorNotice('7.4.33');
 
         $this->assertStringContainsString('December 15, 2026', $notice);
         $this->assertStringContainsString('December 30, 2026', $notice);
@@ -88,16 +99,25 @@ class InstallerTest extends WP_UnitTestCase
     /** @dataProvider for_php_version */
     public function test_shutdown_notice_is_dismissible_only_from_php_8_2(string $phpVersion, bool $dismissible): void
     {
-        $notice = $this->shutdownNotice($phpVersion);
+        $notice = $this->administratorNotice($phpVersion);
 
         $this->assertNotSame('', $notice);
         $this->assertSame($dismissible, false !== strpos($notice, 'is-dismissible'));
-        $this->assertSame($dismissible, '' === $this->shutdownNotice($phpVersion, 'administrator', true));
+        $this->assertSame($dismissible, '' === $this->administratorNotice($phpVersion, true));
     }
 
     public function test_shutdown_notice_is_only_for_administrators(): void
     {
         $this->assertSame('', $this->shutdownNotice('7.4.33', 'subscriber'));
+    }
+
+    public function test_shutdown_notice_is_hidden_from_site_administrators_on_a_network(): void
+    {
+        if (! is_multisite()) {
+            $this->markTestSkipped('A site administrator holds activate_plugins only on a network.');
+        }
+
+        $this->assertSame('', $this->shutdownNotice('7.4.33'));
     }
 
     public function test_network_admin_shutdown_notice_has_the_same_text(): void

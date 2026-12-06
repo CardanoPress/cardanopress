@@ -222,11 +222,31 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $admin = self::factory()->user->create(['role' => 'administrator']);
         $contributor = self::factory()->user->create(['role' => 'contributor']);
 
+        if (is_multisite()) {
+            // On a network, unfiltered_html belongs to the super admin.
+            assert(is_int($admin));
+            grant_super_admin($admin);
+        }
+
         foreach ([$this->shortcode(), $this->pluginShortcode()] as $shortcode) {
             $GLOBALS['post'] = self::factory()->post->create_and_get(['post_author' => $admin]);
             $this->assertStringContainsString('x-if', $shortcode->doTemplateIf(['condition' => 'a.b'], 'x'));
 
             $GLOBALS['post'] = self::factory()->post->create_and_get(['post_author' => $contributor]);
+            $this->assertSame('', $shortcode->doTemplateIf(['condition' => 'a.b'], 'x'));
+        }
+    }
+
+    public function test_condition_denied_for_site_administrator_author_on_a_network(): void
+    {
+        if (! is_multisite()) {
+            $this->markTestSkipped('A site administrator holds unfiltered_html only on a network.');
+        }
+
+        $admin = self::factory()->user->create(['role' => 'administrator']);
+
+        foreach ([$this->shortcode(), $this->pluginShortcode()] as $shortcode) {
+            $GLOBALS['post'] = self::factory()->post->create_and_get(['post_author' => $admin]);
             $this->assertSame('', $shortcode->doTemplateIf(['condition' => 'a.b'], 'x'));
         }
     }
