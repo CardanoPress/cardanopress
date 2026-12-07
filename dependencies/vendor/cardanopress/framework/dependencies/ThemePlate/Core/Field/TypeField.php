@@ -99,7 +99,7 @@ class TypeField extends Field {
 
 	public function render( $value ): void {
 
-		$config_options = $this->get_config( 'options' );
+		$config_options = $this->get_options();
 		$type           = $this->get_config( 'type' );
 		$kind           = self::KIND_MAP[ $type ] ?? array(
 			'type_key' => 'post_type',
@@ -189,7 +189,7 @@ class TypeField extends Field {
 			$return['pagination']['more'] = true;
 		}
 
-		foreach ( $query->posts as $post ) {
+		foreach ( (array) $query->posts as $post ) {
 			/** @var WP_Post $post */
 			$return['results'][] = array(
 				'id'   => $post->ID,

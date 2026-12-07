@@ -26,6 +26,14 @@
       "automattic/jetpack-autoloader": true,
       "dealerdirect/phpcodesniffer-composer-installer": true,
       "phpstan/extension-installer": true
+    },
+    "audit": {
+      "ignore": {
+        "PKSA-w9tt-7782-78jx": {
+          "apply": "block",
+          "reason": "coenjacobs/mozart 0.7.1 needs league/flysystem 1.x, which has no fixed 1.x release; dev-only build tool, never shipped"
+        }
+      }
     }
   },
   "minimum-stability": "stable",
@@ -50,8 +58,10 @@
   },
   "scripts": {
     "index.php": "themeplate index.php",
+    "setup": "themeplate setup --wp-version=7.1.5",
     "analyse": "themeplate analyse",
     "lint": "themeplate lint",
-    "fix": "themeplate fix"
+    "fix": "themeplate fix",
+    "smoke": "@php bin/smoke.php"
   }
 }

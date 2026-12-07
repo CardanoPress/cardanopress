@@ -50,7 +50,7 @@ class OptionHelpers {
 			$saved,
 			function ( &$value, $key, array $option_default ): void {
 				if ( empty( $value ) ) {
-					$value = $option_default[ $key ];
+					$value = $option_default[ $key ] ?? $value;
 				}
 			},
 			$option['default']

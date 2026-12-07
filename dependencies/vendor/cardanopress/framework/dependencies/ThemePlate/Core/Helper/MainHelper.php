@@ -16,7 +16,7 @@ class MainHelper {
 	/**
 	 * @template T of array<string, mixed>
 	 * @param T $defaults
-	 * @param array<string, mixed> $options
+	 * @param array<int|string, mixed> $options
 	 * @return T
 	 */
 	public static function fool_proof( array $defaults, array $options ): array {

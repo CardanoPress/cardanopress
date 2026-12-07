@@ -12,7 +12,7 @@ use CardanoPress\Dependencies\ThemePlate\Core\Helper\MetaHelper;
 /**
  * @phpstan-type FConfig array{
  *     type: string,
- *     options: array<string, string>|callable,
+ *     options: array<int|string, string>|callable,
  *     multiple: bool,
  *     none: bool,
  *     style: string,
@@ -94,14 +94,13 @@ abstract class Field {
 	 */
 	protected function check( array $config ): array {
 
-		$config = MainHelper::fool_proof(
-			array_merge(
-				self::DEFAULTS,
-				array( 'default' => static::DEFAULT_VALUE ),
-			),
-			$config
+		/** @var FConfig $defaults */
+		$defaults = array_merge(
+			self::DEFAULTS,
+			array( 'default' => static::DEFAULT_VALUE ),
 		);
-		$config = MetaHelper::normalize_options( $config );
+		$config   = MainHelper::fool_proof( $defaults, $config );
+		$config   = MetaHelper::normalize_options( $config );
 
 		if ( $config['minimum'] < 0 ) {
 			$config['minimum'] = 0;
@@ -201,6 +200,20 @@ abstract class Field {
 		}
 
 		return $this->config[ $key ] ?? null;
+
+	}
+
+
+	/**
+	 * Only the HTML field calls a callable `options`; every other field treats it as empty.
+	 *
+	 * @return array<int|string, string>
+	 */
+	protected function get_options(): array {
+
+		$options = $this->get_config( 'options' );
+
+		return is_callable( $options ) ? array() : $options;
 
 	}
 

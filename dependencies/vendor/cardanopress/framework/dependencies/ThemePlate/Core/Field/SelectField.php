@@ -19,7 +19,7 @@ class SelectField extends Field {
 
 	public function render( $value ): void {
 
-		$config_options = $this->get_config( 'options' );
+		$config_options = $this->get_options();
 		$is_sequential  = MainHelper::is_sequential( $config_options );
 
 		echo '<select' . ( 'select2' === $this->get_config( 'type' ) ? ' class="themeplate-select2"' : '' ) . '
