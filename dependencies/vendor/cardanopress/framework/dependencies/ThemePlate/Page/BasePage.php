@@ -178,13 +178,7 @@ abstract class BasePage implements CommonInterface, PageInterface {
 
 	public function notices(): void {
 
-		if ( ! isset( $_REQUEST['page'], $_REQUEST['settings-updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			return;
-		}
-
-		if ( $_REQUEST['page'] === $this->config['menu_slug'] && 'true' === $_REQUEST['settings-updated'] ) { // phpcs:ignore WordPress.Security.NonceVerification
-			echo '<div id="themeplate-message" class="updated"><p><strong>Settings updated.</strong></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
+		settings_errors();
 
 	}
 

@@ -52,7 +52,7 @@ class FormHelper {
 		if ( 'post.php' !== $hook_suffix ) {
 			require_once ABSPATH . 'wp-includes/class-wp-editor.php';
 
-			_WP_Editors::wp_link_dialog();
+			add_action( 'admin_footer', array( _WP_Editors::class, 'wp_link_dialog' ) );
 
 			return;
 		}

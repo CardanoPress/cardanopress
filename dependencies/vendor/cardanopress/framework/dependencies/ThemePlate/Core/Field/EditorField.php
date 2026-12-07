@@ -20,7 +20,7 @@ class EditorField extends Field {
 			'editor_class'  => 'themeplate-wysiwyg',
 			'textarea_rows' => 10,
 		);
-		$settings = MainHelper::fool_proof( $defaults, $this->get_config( 'options' ) );
+		$settings = MainHelper::fool_proof( $defaults, $this->get_options() );
 
 		$settings['textarea_name'] = $this->get_config( 'name' );
 

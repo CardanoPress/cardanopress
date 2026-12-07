@@ -31,17 +31,19 @@ class FieldsHelper {
 		$schema = array();
 
 		foreach ( $fields->get_collection() as $field ) {
-			$schema[ $field->data_key( $data_prefix ) ] = static::get_schema( $field );
+			$entry = static::get_schema( $field );
 
 			if ( $field->get_config( 'repeatable' ) ) {
-				$base = $schema[ $field->data_key( $data_prefix ) ];
+				$base = $entry;
 
 				unset( $base['default'] );
-				unset( $schema[ $field->data_key( $data_prefix ) ]['properties'] );
+				unset( $entry['properties'] );
 
-				$schema[ $field->data_key( $data_prefix ) ]['type']  = 'array';
-				$schema[ $field->data_key( $data_prefix ) ]['items'] = $base;
+				$entry['type']  = 'array';
+				$entry['items'] = $base;
 			}
+
+			$schema[ $field->data_key( $data_prefix ) ] = $entry;
 		}
 
 		return $schema;

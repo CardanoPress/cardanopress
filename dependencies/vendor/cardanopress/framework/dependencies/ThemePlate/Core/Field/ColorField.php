@@ -31,8 +31,8 @@ class ColorField extends Field {
 				class="themeplate-color-picker"
 				value="' . esc_attr( $value ) . '"
 				' . ( $default ? ' data-default-color="' . esc_attr( $default ) . '"' : '' );
-		if ( ! empty( $this->get_config( 'options' ) ) ) {
-			$values = (string) wp_json_encode( $this->get_config( 'options' ) );
+		if ( ! empty( $this->get_options() ) ) {
+			$values = (string) wp_json_encode( $this->get_options() );
 
 			echo ' data-palettes="' . esc_attr( $values ) . '"';
 		}

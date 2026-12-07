@@ -17,7 +17,7 @@ class TextareaField extends Field {
 	public function render( $value ): void {
 
 		$defaults = array( 'rows' => '4' );
-		$attrs    = MainHelper::fool_proof( $defaults, $this->get_config( 'options' ) );
+		$attrs    = MainHelper::fool_proof( $defaults, $this->get_options() );
 
 		echo '<textarea
 			name="' . esc_attr( $this->get_config( 'name' ) ) . '"

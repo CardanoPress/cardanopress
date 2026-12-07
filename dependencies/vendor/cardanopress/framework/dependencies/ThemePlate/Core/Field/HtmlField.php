@@ -21,7 +21,7 @@ class HtmlField extends Field {
 			return;
 		}
 
-		if ( isset( $options[0] ) && is_callable( $options[0] ) ) {
+		if ( is_array( $options ) && isset( $options[0] ) && is_callable( $options[0] ) ) {
 			$this->config['options'] = $options[0];
 		}
 

@@ -18,7 +18,7 @@ class FileField extends Field {
 
 	public function render( $value ): void {
 
-		$options = (string) wp_json_encode( $this->get_config( 'options' ) );
+		$options = (string) wp_json_encode( $this->get_options() );
 
 		echo '<input type="hidden" name="' . esc_attr( $this->get_config( 'name' ) ) . '" />';
 		echo '<div
