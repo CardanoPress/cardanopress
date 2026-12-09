@@ -26,7 +26,16 @@ class Installer extends AbstractInstaller
         $this->compatibility = new Compatibility($this->getLogger());
 
         $this->setSettingsLinkUrl(admin_url('admin.php?page=' . Admin::OPTION_KEY));
-        $this->setProfile($this->application->userProfile());
+
+        // While plugins load, the cookie constants may not exist yet (network activation),
+        // and plugins loading later may still authenticate the user.
+        if (did_action('init')) {
+            $this->setProfile($this->application->userProfile());
+        } else {
+            add_action('init', function (): void {
+                $this->setProfile($this->application->userProfile());
+            }, 0);
+        }
     }
 
     public function setupHooks(): void
