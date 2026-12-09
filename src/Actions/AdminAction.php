@@ -79,7 +79,7 @@ class AdminAction implements HookInterface
         $poolDetails = [];
 
         foreach ($poolIds as $network => $poolId) {
-            if (! Blockfrost::isReady($network)) {
+            if ('' === $poolId || ! Blockfrost::isReady($network)) {
                 continue;
             }
 
