@@ -8,6 +8,7 @@ namespace Tests\Integration;
 
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Installer;
+use PBWebDev\CardanoPress\Profile;
 use Tests\LoadDependencies;
 use WP_UnitTestCase;
 use WP_User;
@@ -26,6 +27,13 @@ class InstallerTest extends WP_UnitTestCase
         }
     }
 
+    public function tear_down(): void
+    {
+        unset($GLOBALS['wp_hasher']);
+
+        parent::tear_down();
+    }
+
     private function shutdownNotice(
         string $phpVersion,
         string $role = 'administrator',
@@ -34,7 +42,6 @@ class InstallerTest extends WP_UnitTestCase
         bool $superAdmin = false
     ): string {
         $userId = self::factory()->user->create(['role' => $role]);
-        assert(is_int($userId));
 
         if ($superAdmin && is_multisite()) {
             grant_super_admin($userId);
@@ -174,5 +181,45 @@ class InstallerTest extends WP_UnitTestCase
                 $notice
             );
         }
+    }
+
+    public function test_old_password_update_skips_a_user_whose_password_cannot_be_hashed(): void
+    {
+        $userId = self::factory()->user->create();
+        $profile = new Profile(new WP_User($userId));
+        $profile->saveNetwork('mainnet');
+        $profile->saveWallet('addr1wallet');
+        $profile->saveStake('stake1address');
+        $password = (new WP_User($userId))->user_pass;
+
+        // On PHP 7.4, wp_hash_password() returns null for a filtered algorithm that password_hash() rejects.
+        $GLOBALS['wp_hasher'] = new class {
+            public function CheckPassword(string $password, string $hash): bool
+            {
+                return true;
+            }
+
+            /** @return null */
+            public function HashPassword(string $password)
+            {
+                return null;
+            }
+        };
+
+        $installer = new class (new Application(CARDANOPRESS_FILE)) extends Installer {
+            /** @var array<int, array{string, string}> */
+            public array $logs = [];
+
+            protected function log(string $message, string $level = 'info'): void
+            {
+                $this->logs[] = [$level, $message];
+            }
+        };
+        $installer->updateOldPasswords();
+
+        clean_user_cache($userId);
+        $this->assertSame($password, (new WP_User($userId))->user_pass);
+        $this->assertContains(['error', "Could not update user $userId"], $installer->logs);
+        $this->assertNotContains(['info', "Updated user $userId"], $installer->logs);
     }
 }

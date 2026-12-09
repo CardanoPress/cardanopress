@@ -9,7 +9,6 @@ namespace Tests\Integration;
 use PBWebDev\CardanoPress\Profile;
 use Tests\LoadDependencies;
 use WP_UnitTestCase;
-use WP_User;
 
 class ProfileTest extends WP_UnitTestCase
 {
@@ -24,7 +23,6 @@ class ProfileTest extends WP_UnitTestCase
     public function test_stored_assets_point_saved_gateway_links_at_the_current_gateway(): void
     {
         $user = self::factory()->user->create_and_get();
-        assert($user instanceof WP_User);
 
         $profile = new Profile($user);
         $cid = 'QmfUw3EJkD4zH9M6GAUDm8Aag1hLy89YxX2xMUvVp97CnM';

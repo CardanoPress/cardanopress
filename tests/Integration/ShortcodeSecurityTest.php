@@ -224,7 +224,6 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
 
         if (is_multisite()) {
             // On a network, unfiltered_html belongs to the super admin.
-            assert(is_int($admin));
             grant_super_admin($admin);
         }
 

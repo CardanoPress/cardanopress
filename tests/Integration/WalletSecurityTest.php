@@ -14,6 +14,7 @@ use CardanoPress\Dependencies\GuzzleHttp\Handler\MockHandler;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
 use CardanoPress\Dependencies\Monolog\Handler\NullHandler;
+use CardanoPress\Dependencies\Monolog\Handler\TestHandler;
 use CardanoPress\Dependencies\Monolog\Logger;
 use PBWebDev\CardanoPress\Actions\CoreAction;
 use PBWebDev\CardanoPress\Actions\Messager;
@@ -37,6 +38,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     /** @var array<string, mixed> */
     private array $options = [];
     private ?Profile $profile = null;
+    private TestHandler $log;
 
     public function setUp(): void
     {
@@ -57,12 +59,14 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
             'recaptcha_key' => [],
         ];
         $this->profile = null;
+        $this->log = new TestHandler();
         $this->useApplication();
     }
 
     public function tear_down(): void
     {
         Blockfrost::useProjectIds('', '');
+        unset($GLOBALS['wp_hasher']);
 
         parent::tear_down();
     }
@@ -76,7 +80,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
             ->getMock();
 
         $application->method('option')->willReturnCallback(fn (string $key) => $test->options[$key] ?? '');
-        $application->method('logger')->willReturn(new Logger('test', [new NullHandler()]));
+        $application->method('logger')->willReturn(new Logger('test', [$this->log]));
         $application->method('isReady')->willReturn(true);
         $application->method('userProfile')->willReturnCallback(fn () => $test->profile);
 
@@ -131,7 +135,6 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     private function createUser(array $args = []): int
     {
         $userId = self::factory()->user->create($args);
-        assert(is_int($userId));
 
         return $userId;
     }
@@ -339,6 +342,28 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
         $this->assertTrue($response['success']);
         $this->assertSame($account['stake'], get_user_meta($userId, WalletAction::LOGIN_MARKER, true));
+    }
+
+    public function test_new_wallet_login_is_refused_when_the_password_cannot_be_hashed(): void
+    {
+        // On PHP 7.4, wp_hash_password() returns null for a filtered algorithm that password_hash() rejects.
+        $GLOBALS['wp_hasher'] = new class {
+            /** @return null */
+            public function HashPassword(string $password)
+            {
+                return null;
+            }
+        };
+        $account = $this->account();
+        [$token] = $this->challenge();
+
+        $response = $this->call($this->wallet(), 'initializeUserAccount', $this->loginPost($account, $token));
+
+        $this->assertFalse($response['success']);
+        $this->assertSame(Messager::getAjaxMessage('somethingWrong'), $response['data']);
+        $this->assertFalse(username_exists(md5($account['stake'])));
+        $this->assertSame(0, get_current_user_id());
+        $this->assertTrue($this->log->hasErrorThatContains('Could not hash the password'));
     }
 
     /** @param array<int, array{int, array<mixed>|null}> $responses */
