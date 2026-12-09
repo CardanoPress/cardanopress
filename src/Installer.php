@@ -357,7 +357,15 @@ class Installer extends AbstractInstaller
                 wp_check_password($userProfile->connectedWallet(), $currentPassword) ||
                 wp_check_password($stakeAddress, $currentPassword)
             ) {
-                wp_set_password(wp_hash_password($stakeAddress), $userId);
+                $password = wp_hash_password($stakeAddress);
+
+                if (null === $password) {
+                    /* translators: %s: ID */
+                    $this->log(sprintf(__('Could not update user %s', 'cardanopress'), $userId), 'error');
+                    continue;
+                }
+
+                wp_set_password($password, $userId);
                 /* translators: %s: ID */
                 $this->log(sprintf(__('Updated user %s', 'cardanopress'), $userId));
             } else {

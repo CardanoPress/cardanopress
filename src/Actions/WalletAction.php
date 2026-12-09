@@ -238,7 +238,15 @@ class WalletAction implements HookInterface
         $newAccount = false;
 
         if (false === $userId) {
-            $userId = wp_create_user($username, wp_hash_password($stakeAddress));
+            $password = wp_hash_password($stakeAddress);
+
+            if (null === $password) {
+                $this->application->logger('actions')->error('Could not hash the password for a new wallet login.');
+                wp_send_json_error($this->messager::getAjaxMessage('somethingWrong'));
+                return;
+            }
+
+            $userId = wp_create_user($username, $password);
             $newAccount = true;
 
             if ($userId instanceof WP_Error) {
