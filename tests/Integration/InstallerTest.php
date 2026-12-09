@@ -183,6 +183,52 @@ class InstallerTest extends WP_UnitTestCase
         }
     }
 
+    /**
+     * Network-activated plugins load before WordPress defines its cookie constants, so looking the user up
+     * then breaks the request.
+     *
+     * The application caches the profile for the request, so this runs in a process of its own.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function test_profile_waits_for_init_when_loaded_before_it(): void
+    {
+        $userId = self::factory()->user->create(['role' => 'administrator']);
+        (new Profile(new WP_User($userId)))->dismissNotice('review');
+
+        $lookups = 0;
+        add_filter('determine_current_user', function ($user) use (&$lookups) {
+            $lookups++;
+
+            return $user;
+        });
+
+        $initCallbacks = $GLOBALS['wp_filter']['init']->callbacks[0] ?? [];
+        $initCount = $GLOBALS['wp_actions']['init'];
+        unset($GLOBALS['wp_actions']['init']);
+        $GLOBALS['current_user'] = null;
+
+        try {
+            $installer = new Installer(new Application(CARDANOPRESS_FILE));
+        } finally {
+            $GLOBALS['wp_actions']['init'] = $initCount;
+        }
+
+        $queued = array_diff_key($GLOBALS['wp_filter']['init']->callbacks[0] ?? [], $initCallbacks);
+
+        $this->assertSame(0, $lookups);
+        $this->assertCount(1, $queued);
+
+        wp_set_current_user($userId);
+        call_user_func(current($queued)['function']);
+
+        ob_start();
+        $installer->noticePluginReview();
+
+        $this->assertEmpty(ob_get_clean());
+    }
+
     public function test_old_password_update_skips_a_user_whose_password_cannot_be_hashed(): void
     {
         $userId = self::factory()->user->create();
