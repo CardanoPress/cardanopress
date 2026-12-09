@@ -267,4 +267,35 @@ class CollectionTest extends TestCase
         $this->assertSame('test', $result['packed_name']);
         $this->assertSame('https://ipfs.filebase.io/ipfs/QmHash', $result['parsed_image']);
     }
+
+    /** @return array<string, array{?string, string}> */
+    public function for_packed_name(): array
+    {
+        return [
+            'CIP-68 user token (222)' => ['000de1402d2d302d2d', '--0--'],
+            'CIP-68 reference token (100)' => ['000643b02d2d302d2d', '--0--'],
+            'CIP-68 fungible token (333)' => ['0014df104841434b534e454b', 'HACKSNEK'],
+            'CIP-68 rich fungible token (444)' => ['001bc2804368696c6c204f7574', 'Chill Out'],
+            'other CIP-67 label (500)' => ['001f4d70526f79616c7479', 'Royalty'],
+            'label only' => ['000de140', ''],
+            'label with a non-zero last nibble' => ['000de1412d2d302d2d', '?A--0--'],
+            'label with a wrong checksum' => ['000de1502d2d302d2d', '?P--0--'],
+            'label with a non-zero first nibble' => ['100de1402d2d302d2d', "\x10\r?@--0--"],
+            'plain name' => ['74657374', 'test'],
+            'plain handle name' => ['6b65726d616765', 'kermage'],
+            'empty name' => ['', ''],
+            'null name' => [null, ''],
+        ];
+    }
+
+    /** @dataProvider for_packed_name */
+    public function test_packed_name(?string $assetName, string $expected): void
+    {
+        $collection = new Collection([
+            'policy_id' => 'abc123',
+            'asset_name' => $assetName,
+        ]);
+
+        $this->assertSame($expected, $collection->filteredAsset()['packed_name']);
+    }
 }

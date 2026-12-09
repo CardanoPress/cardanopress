@@ -55,7 +55,13 @@ class Collection
         }
 
         $data['_quantity'] = $quantity;
-        $data['packed_name'] = pack("H*", $data['asset_name']);
+        $data['packed_name'] = $data['asset_name'];
+
+        if (is_string($data['packed_name']) && self::hasAssetLabel($data['packed_name'])) {
+            $data['packed_name'] = substr($data['packed_name'], 8);
+        }
+
+        $data['packed_name'] = pack("H*", $data['packed_name']);
         $data['packed_name'] = trim($data['packed_name']);
         $data['packed_name'] = mb_convert_encoding($data['packed_name'], 'UTF-8');
         $data['parsed_image'] = '';
@@ -126,6 +132,29 @@ class Collection
         }
 
         return false;
+    }
+
+    /**
+     * Whether a hex asset name starts with a CIP-67 label: a zero nibble, the 16-bit label number,
+     * its CRC-8 checksum (polynomial 0x07, initial value 0) and another zero nibble.
+     */
+    private static function hasAssetLabel(string $hexName): bool
+    {
+        if (1 !== preg_match('/\A0([0-9a-f]{4})([0-9a-f]{2})0/i', $hexName, $matches)) {
+            return false;
+        }
+
+        $checksum = 0;
+
+        foreach (str_split((string) hex2bin($matches[1])) as $byte) {
+            $checksum ^= ord($byte);
+
+            for ($bit = 0; $bit < 8; $bit++) {
+                $checksum = ($checksum & 0x80) ? (($checksum << 1) ^ 0x07) & 0xFF : ($checksum << 1) & 0xFF;
+            }
+        }
+
+        return hexdec($matches[2]) === $checksum;
     }
 
     private function getImageSrc(string $link, bool $base64 = false): string
