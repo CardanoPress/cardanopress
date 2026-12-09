@@ -118,7 +118,6 @@ class ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Each' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Each.php',
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\EachPromise' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/EachPromise.php',
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\FulfilledPromise' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/FulfilledPromise.php',
-        'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Is' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Is.php',
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Promise' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Promise.php',
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\PromiseInterface' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/PromiseInterface.php',
         'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\PromisorInterface' => __DIR__ . '/..' . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/PromisorInterface.php',

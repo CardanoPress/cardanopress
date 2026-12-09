@@ -77,7 +77,6 @@ return array(
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Each' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Each.php',
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\EachPromise' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/EachPromise.php',
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\FulfilledPromise' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/FulfilledPromise.php',
-    'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Is' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Is.php',
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\Promise' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/Promise.php',
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\PromiseInterface' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/PromiseInterface.php',
     'CardanoPress\\Dependencies\\GuzzleHttp\\Promise\\PromisorInterface' => $vendorDir . '/cardanopress/framework/dependencies/GuzzleHttp/Promise/PromisorInterface.php',
