@@ -36,9 +36,10 @@ class Templates extends AbstractTemplates
 
         foreach ($this->getPageTemplates() as $template => $name) {
             $title = substr($name, strlen($this->pageTitlePrefix) + 1);
-            $slug = 'member_' . sanitize_title($title);
+            $page = sanitize_title($title);
+            $slug = 'member_' . $page;
 
-            if (! empty($optionsValue[$slug])) {
+            if (! in_array($page, Admin::PAGES, true) || ! empty($optionsValue[$slug])) {
                 continue;
             }
 
@@ -48,7 +49,7 @@ class Templates extends AbstractTemplates
                 $optionsValue[$slug] = $postId;
                 $currentTemplate = get_post_meta($postId, '_wp_page_template', true);
 
-                if ('default' === $currentTemplate) {
+                if (in_array($currentTemplate, ['', 'default'], true)) {
                     update_post_meta($postId, '_wp_page_template', $template);
                 }
             }
@@ -61,14 +62,10 @@ class Templates extends AbstractTemplates
     {
         $found = get_page_by_path(sanitize_title($title));
 
-        if (! $found instanceof WP_Post) {
-            return 0;
-        }
-
         if (
-            in_array(
+            $found instanceof WP_Post && 'page' === $found->post_type && in_array(
                 get_post_meta($found->ID, '_wp_page_template', true),
-                ['default', $template],
+                ['', 'default', $template],
                 true
             )
         ) {
