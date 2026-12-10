@@ -263,4 +263,28 @@ class AdminActionTest extends WP_UnitTestCase
 
         $this->assertContains('/api/v0/pools/' . $newPoolId . '/metadata', $this->requested);
     }
+
+    public function test_loading_the_page_without_pool_data_looks_each_pool_up_once(): void
+    {
+        $this->settingsPage($this->posted(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]));
+
+        $this->loadThePage();
+
+        $this->assertSame(
+            ['/api/v0/pools/' . self::POOL_ID . '/metadata', '/api/v0/pools/' . self::OTHER_POOL_ID . '/metadata'],
+            $this->requested
+        );
+    }
+
+    public function test_saving_unchanged_pool_ids_after_a_failed_lookup_requests_nothing(): void
+    {
+        $posted = $this->posted(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]);
+        $this->settingsPage($posted);
+        $this->loadThePage();
+        $this->requested = [];
+
+        update_option(Admin::OPTION_KEY, $posted);
+
+        $this->assertSame([], $this->requested);
+    }
 }
