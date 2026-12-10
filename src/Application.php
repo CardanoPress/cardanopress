@@ -72,8 +72,11 @@ class Application extends AbstractApplication
     {
         static $user;
 
-        if (null === $user) {
-            $user = new Profile(wp_get_current_user());
+        $current = wp_get_current_user();
+
+        // Signing in or out replaces the current user object, so the cached profile follows it.
+        if (null === $user || $user->getData() !== $current) {
+            $user = new Profile($current);
         }
 
         return $user;
