@@ -17,6 +17,9 @@ class AdminAction implements HookInterface
     public const METADATA_RECURSION_LIMIT = 2;
     public const POOL_RETRY_KEY = 'cardanopress_pool_retry';
 
+    /** @var array<string, array<string, mixed>>|null Pool data the page-load check is saving, only while it saves. */
+    private ?array $checkedPoolData = null;
+
     public function setupHooks(): void
     {
         add_filter('pre_update_option_' . Admin::OPTION_KEY, [$this, 'savePoolDetails'], 10, 2);
@@ -31,6 +34,13 @@ class AdminAction implements HookInterface
      */
     public function savePoolDetails($newValue, $oldValue)
     {
+        // The page-load check's own save: keep the pool data it just looked up.
+        if (null !== $this->checkedPoolData) {
+            $newValue['delegation_pool_data'] = $this->checkedPoolData;
+
+            return $newValue;
+        }
+
         if (
             ! empty($newValue['delegation_pool_data']) && ! empty($oldValue['delegation_pool_data']) && (
                 $newValue['delegation_pool_id'] === $oldValue['delegation_pool_id'] ||
@@ -92,7 +102,11 @@ class AdminAction implements HookInterface
 
         $optionsValue['delegation_pool_data'] = array_merge($poolData, $found);
 
+        $this->checkedPoolData = $optionsValue['delegation_pool_data'];
+
         update_option(Admin::OPTION_KEY, $optionsValue);
+
+        $this->checkedPoolData = null;
     }
 
     /**
