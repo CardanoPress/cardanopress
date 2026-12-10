@@ -10,6 +10,7 @@ parameters:
   scanFiles:
     - cardanopress.php
     - class-tgm-plugin-activation.php
+    - .cache/wp-tests-config.php
   scanDirectories:
     - .cache/wordpress
     - .cache/wordpress-tests-lib

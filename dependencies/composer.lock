@@ -116,16 +116,16 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.19.2",
+            "version": "v2.19.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "f97d9337874fe3297a39bc444d7455722ce172a0"
+                "reference": "c68a885c997d7a1ffd36be061fb28af15dc4ea0a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/f97d9337874fe3297a39bc444d7455722ce172a0",
-                "reference": "f97d9337874fe3297a39bc444d7455722ce172a0",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/c68a885c997d7a1ffd36be061fb28af15dc4ea0a",
+                "reference": "c68a885c997d7a1ffd36be061fb28af15dc4ea0a",
                 "shasum": ""
             },
             "require": {
@@ -168,9 +168,9 @@
             ],
             "support": {
                 "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.19.2"
+                "source": "https://github.com/CardanoPress/framework/tree/v2.19.3"
             },
-            "time": "2026-12-09T14:01:53+00:00"
+            "time": "2026-12-09T23:28:34+00:00"
         },
         {
             "name": "kermage/cardanophp",
