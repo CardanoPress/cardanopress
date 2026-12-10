@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.2.99
-Stable tag: 1.36.7
+Stable tag: 1.36.8
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,15 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 1.36.8 =
+- Fix activation not creating the member pages, and offer to create them on sites first activated on 1.29.0 or later
+- Fix the user profile staying on the earlier user after a plugin signs a user in or out later in the same request
+- Fix settings saves looking the delegation pool up on Blockfrost again when nothing changed, and with the old Project ID when it changed. Saving no longer refreshes the pool details; to refresh them, clear the pool ID, save, then enter it again
+- Fix the settings page looking delegation pools up again on every load when a pool has no API Key for its network, or the Chain Provider does not find it or fails; a failed lookup is retried at most once an hour
+- Fix the settings page looking each delegation pool up twice when no pool details are stored yet
+- Fix admin-ajax requests without an action logging PHP warnings on sites with an extension that runs background tasks, such as Stake Pools or ISPO
+- Update the bundled CardanoPress framework to 2.19.4 (Guzzle 7.18.0)
 
 = 1.36.7 =
 - Fix a fatal error on every page of a network that activates CardanoPress network-wide, and let sign-in plugins that load after CardanoPress log users in
