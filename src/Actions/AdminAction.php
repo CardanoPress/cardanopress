@@ -45,6 +45,23 @@ class AdminAction implements HookInterface
             return $newValue;
         }
 
+        // A form post never carries the pool data: keep it while the pool IDs and API Keys are unchanged.
+        if (
+            ! empty($newValue['delegation_pool_data']) &&
+            $newValue['delegation_pool_id'] === ($oldValue['delegation_pool_id'] ?? null) &&
+            ($newValue['blockfrost_project_id'] ?? null) === ($oldValue['blockfrost_project_id'] ?? null)
+        ) {
+            return $newValue;
+        }
+
+        // The keys loaded at init are the ones this save replaces.
+        if (is_array($newValue['blockfrost_project_id'] ?? null)) {
+            Blockfrost::useProjectIds(
+                (string) ($newValue['blockfrost_project_id']['mainnet'] ?? ''),
+                (string) ($newValue['blockfrost_project_id']['testnet'] ?? '')
+            );
+        }
+
         $newValue['delegation_pool_data'] = $this->getPoolDetails($newValue['delegation_pool_id']);
 
         return $newValue;
