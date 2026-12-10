@@ -15,6 +15,7 @@ use PBWebDev\CardanoPress\Blockfrost;
 class AdminAction implements HookInterface
 {
     public const METADATA_RECURSION_LIMIT = 2;
+    public const POOL_RETRY_KEY = 'cardanopress_pool_retry';
 
     public function setupHooks(): void
     {
@@ -71,18 +72,25 @@ class AdminAction implements HookInterface
     {
         $optionsValue = get_option(Admin::OPTION_KEY, []);
         $poolData = $optionsValue['delegation_pool_data'] ?? [];
-        $poolIds = $optionsValue['delegation_pool_id'] ?? [];
+        // Only pools that can be looked up and have no data; a failed lookup waits for the retry window.
+        $missing = array_filter(
+            $optionsValue['delegation_pool_id'] ?? [],
+            static function ($poolId, $network) use ($poolData): bool {
+                return '' !== $poolId && Blockfrost::isReady($network) && empty($poolData[$network]);
+            },
+            ARRAY_FILTER_USE_BOTH
+        );
 
-        if (
-            ! empty($poolData) &&
-            ! empty($poolIds) &&
-            ! empty($optionsValue['blockfrost_project_id']) &&
-            count(array_filter($poolData)) === count(array_filter($poolIds))
-        ) {
+        if (empty($missing) || get_transient(self::POOL_RETRY_KEY) === $missing) {
             return;
         }
 
-        $optionsValue['delegation_pool_data'] = $this->getPoolDetails($poolIds);
+        $found = $this->getPoolDetails($missing);
+
+        // Hold back only the pools still missing, so loads within the window do not try them again.
+        set_transient(self::POOL_RETRY_KEY, array_diff_key($missing, array_filter($found)), HOUR_IN_SECONDS);
+
+        $optionsValue['delegation_pool_data'] = array_merge($poolData, $found);
 
         update_option(Admin::OPTION_KEY, $optionsValue);
     }

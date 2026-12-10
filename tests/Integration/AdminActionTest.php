@@ -191,4 +191,76 @@ class AdminActionTest extends WP_UnitTestCase
         $this->assertNotSame([], $this->requested);
         $this->assertSame(['newTestnetKey'], array_values(array_unique($this->testnetKeys)));
     }
+
+    /** @return array<string, mixed> Both pool IDs set, with pool data stored for mainnet only. */
+    private function storedWithoutTestnetPoolData(): array
+    {
+        $stored = $this->storedWithPoolData();
+
+        unset($stored['delegation_pool_data']['testnet']);
+
+        return $stored;
+    }
+
+    private function loadThePage(): void
+    {
+        do_action('themeplate_page_' . Admin::OPTION_KEY . '_load');
+    }
+
+    public function test_loading_the_page_skips_a_pool_without_an_api_key(): void
+    {
+        $stored = $this->storedWithoutTestnetPoolData();
+        $stored['blockfrost_project_id']['testnet'] = '';
+        $this->settingsPage($stored);
+        Blockfrost::useProjectIds('mainnetKey', '');
+
+        $this->loadThePage();
+
+        $this->assertSame([], $this->requested);
+    }
+
+    public function test_loading_the_page_looks_up_only_the_pool_without_data(): void
+    {
+        $this->settingsPage($this->storedWithoutTestnetPoolData());
+
+        $this->loadThePage();
+
+        $this->assertSame(['/api/v0/pools/' . self::OTHER_POOL_ID . '/metadata'], $this->requested);
+    }
+
+    public function test_loading_the_page_again_after_a_failed_lookup_requests_nothing(): void
+    {
+        $this->settingsPage($this->storedWithoutTestnetPoolData());
+        $this->loadThePage();
+        $this->requested = [];
+
+        $this->loadThePage();
+
+        $this->assertSame([], $this->requested);
+    }
+
+    public function test_loading_the_page_retries_a_failed_lookup_once_the_retry_window_ends(): void
+    {
+        $this->settingsPage($this->storedWithoutTestnetPoolData());
+        $this->loadThePage();
+        $this->requested = [];
+        delete_transient(AdminAction::POOL_RETRY_KEY);
+
+        $this->loadThePage();
+
+        $this->assertSame(['/api/v0/pools/' . self::OTHER_POOL_ID . '/metadata'], $this->requested);
+    }
+
+    public function test_saving_a_changed_pool_id_after_a_failed_lookup_looks_it_up(): void
+    {
+        $this->settingsPage($this->storedWithoutTestnetPoolData());
+        $this->loadThePage();
+        $this->requested = [];
+
+        $newPoolId = 'pool1m7y2gakwewqyaz05tvmqqwvl2h4jj2qxtknkzew0dhtuwuupreq';
+
+        update_option(Admin::OPTION_KEY, $this->posted(['mainnet' => self::POOL_ID, 'testnet' => $newPoolId]));
+
+        $this->assertContains('/api/v0/pools/' . $newPoolId . '/metadata', $this->requested);
+    }
 }
