@@ -49,7 +49,9 @@ class Installer extends AbstractInstaller
         add_action('network_admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('admin_notices', [$this, 'noticePluginReview']);
         add_action('admin_notices', [$this, 'noticePossibleIssues']);
+        add_action('admin_notices', [$this, 'noticeMemberPages']);
         add_action('wp_ajax_cardanopress_compatibility_check', [$this, 'compatibilityCheckAction']);
+        add_action('wp_ajax_cardanopress_create_pages', [$this, 'createPagesAction']);
         add_action('after_switch_theme', [$this, 'doActivate']);
         add_action('init', [$this->compatibility, 'load']);
         add_action(self::DATA_PREFIX . 'activating', [$this, 'doActivate']);
@@ -297,6 +299,112 @@ class Installer extends AbstractInstaller
         <?php
     }
 
+    /**
+     * Sites first activated on a release that skipped the member pages have none assigned.
+     * Dismissal is per site, since a user's dismissed notices are shared by every site of a network.
+     */
+    public function noticeMemberPages(): void
+    {
+        $type = 'member_pages_' . get_current_blog_id();
+
+        if (! current_user_can('manage_options') || $this->hasMemberPages() || ! $this->shouldNotice($type)) {
+            return;
+        }
+
+        ?>
+        <div
+            class="notice notice-warning is-dismissible cardanopress-notice"
+            id="<?php echo esc_attr($this->noticeId($type)); ?>"
+        >
+            <p>
+                <?php echo wp_kses(
+                    sprintf(
+                        /* translators: %s: plugin name */
+                        __('%s: no member pages are set.', 'cardanopress'),
+                        '<strong>' . $this->application->getData('Name') . '</strong>',
+                    ),
+                    'strong'
+                ); ?>
+                <?php echo esc_html__(
+                    'Create the Dashboard, Collection, Payment, Delegation and Split pages, or choose existing pages in the settings.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                    'cardanopress'
+                ); ?>
+            </p>
+
+            <p>
+                <button class="button button-primary" id="cardanopress_create_pages">
+                    <?php echo esc_html__('Create pages', 'cardanopress'); ?>
+                </button>
+                <?php echo wp_kses($this->getSettingsLink(__('Choose pages', 'cardanopress')), [
+                    'a' => [
+                        'href' => [],
+                    ],
+                ]); ?>
+                <span class="spinner" style="margin-top: -4px; float: none;"></span>
+            </p>
+
+            <script id="cardanopress-create-pages-js" type="text/javascript">
+                jQuery(document).on('click', '#cardanopress_create_pages', function(e) {
+                    e.preventDefault()
+
+                    var $this = jQuery(this)
+
+                    jQuery.ajax({
+                        type: 'POST',
+                        url: ajaxurl,
+                        data: {
+                            _wpnonce: '<?php echo wp_create_nonce('cardanopress_create_pages'); ?>',
+                            action: 'cardanopress_create_pages'
+                        },
+                        beforeSend: function() {
+                            $this.siblings('.spinner').addClass('is-active')
+                        }
+                    }).done(function() {
+                        location.reload()
+                    })
+                })
+            </script>
+        </div>
+        <?php
+    }
+
+    public function createPagesAction(): void
+    {
+        check_ajax_referer('cardanopress_create_pages');
+
+        if (! current_user_can('manage_options')) {
+            wp_die('-1', '', ['response' => 403]);
+        }
+
+        // A notice left open in another tab must not override the pages chosen since.
+        if (! $this->hasMemberPages()) {
+            $this->log(__('Creating missing pages', 'cardanopress'));
+            $this->createPages();
+        }
+
+        wp_die();
+    }
+
+    private function hasMemberPages(): bool
+    {
+        $optionsValue = (array) get_option(Admin::OPTION_KEY, []);
+
+        foreach (Admin::PAGES as $page) {
+            if (! empty($optionsValue['member_' . $page])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function createPages(): void
+    {
+        $path = plugin_dir_path($this->application->getPluginFile());
+
+        (new Templates($path . 'templates'))->createPages();
+    }
+
     public function compatibilityCheckAction(): void
     {
         check_ajax_referer('cardanopress_compatibility_check');
@@ -334,10 +442,8 @@ class Installer extends AbstractInstaller
         $this->application->userProfile()->dismissNotice('review', true);
 
         if ('' === $currentVersion) {
-            $path = plugin_dir_path($this->application->getPluginFile());
-
             $this->log(__('Creating initial pages', 'cardanopress'));
-            (new Templates($path . 'templates'))->createPages();
+            $this->createPages();
         } elseif (version_compare($currentVersion, '0.29.0', '<')) {
             $this->updateOldPasswords();
         } elseif (version_compare($currentVersion, '1.20.0', '<')) {
