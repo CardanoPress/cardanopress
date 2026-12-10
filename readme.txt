@@ -3,8 +3,8 @@ Contributors: pbwebdev, gaft
 Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
-Tested up to: 7.1.99
-Stable tag: 1.36.6
+Tested up to: 7.2.99
+Stable tag: 1.36.7
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,18 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 1.36.7 =
+- Fix a fatal error on every page of a network that activates CardanoPress network-wide, and let sign-in plugins that load after CardanoPress log users in
+- Fix a fatal error on the settings page when an extension with an older bundled framework loads first
+- Fix a fatal error on wallet login when no Policy IDs were ever saved, and give settings that were never saved their defaults
+- Fix a fatal error when CardanoPress is activated from a script or the REST API
+- Fix asset names and image alt text for CIP-68 tokens
+- Fix saving the settings page with no delegation pool ID sending failed pool lookups to Blockfrost
+- Refuse a new wallet login, and keep a user's password in the old-password upgrade, when the site cannot hash the password
+- Let plugins that load after CardanoPress replace WordPress pluggable functions such as `wp_mail()`
+- Add the missing index.php guards to the plugin's root vendor folders
+- Update the bundled CardanoPress framework to 2.19.3 (Guzzle 7.17.4)
 
 = 1.36.6 =
 - Show the Blockfrost shutdown notice in Network Admin on multisite

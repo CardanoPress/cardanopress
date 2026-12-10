@@ -1,12 +1,12 @@
 {
-  "new_version": "1.36.6",
+  "new_version": "1.36.7",
   "homepage": "https://wordpress.org/plugins/cardanopress/",
   "download_link": "https://downloads.wordpress.org/plugin/cardanopress.zip",
-  "last_updated": "2026-12-07",
+  "last_updated": "2026-12-10",
   "author": "Gene Alyson Fortunado Torcende",
   "author_profile": "https://cardanopress.io",
   "requires": "5.9.0",
-  "tested": "7.1.99",
+  "tested": "7.2.99",
   "requires_php": "7.4",
   "upgrade_notice": "Blockfrost is shutting down: NFT images move to a new IPFS gateway, and an admin notice shows the dates and what CardanoPress 2.0 needs. Please update.",
   "sections": {
