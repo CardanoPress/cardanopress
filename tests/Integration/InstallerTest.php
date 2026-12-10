@@ -171,6 +171,7 @@ class InstallerTest extends WP_UnitTestCase
             'noticeBlockfrostShutdown',
             'noticePluginReview',
             'noticePossibleIssues',
+            'noticeMemberPages',
         ];
 
         foreach ($notices as $notice) {
