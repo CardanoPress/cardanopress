@@ -21,7 +21,7 @@ abstract class AbstractManifest extends SharedBase implements ManifestInterface,
     protected string $version;
     protected CustomData $data;
     protected Dynamic $dynamic;
-    protected ?Vite $vite = null;
+    private ?Vite $vite = null;
 
     public const HANDLE_PREFIX = '';
 

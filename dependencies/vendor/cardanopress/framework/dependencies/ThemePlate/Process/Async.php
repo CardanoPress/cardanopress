@@ -87,7 +87,7 @@ class Async {
 
 		session_write_close();
 
-		if ( wp_verify_nonce( $_REQUEST['nonce'], $this->identifier ) ) {
+		if ( isset( $_REQUEST['nonce'] ) && wp_verify_nonce( $_REQUEST['nonce'], $this->identifier ) ) {
 			try {
 				$this->success_output = call_user_func_array( $this->callback_func, $this->callback_args );
 			} catch ( Throwable $e ) {

@@ -48,7 +48,7 @@ class Tasks {
 		add_filter( 'cron_schedules', array( $this, 'maybe_schedule' ) );
 
 		// phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! wp_doing_cron() && ( ! wp_doing_ajax() || $_REQUEST['action'] !== $this->get_identifier() ) ) {
+		if ( ! wp_doing_cron() && ( ! wp_doing_ajax() || ! isset( $_REQUEST['action'] ) || $_REQUEST['action'] !== $this->get_identifier() ) ) {
 			add_action( 'init', array( $this, 'maybe_run' ) );
 			add_action( 'shutdown', array( $this, 'execute' ) );
 		}
