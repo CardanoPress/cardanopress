@@ -145,6 +145,45 @@ class BlockfrostTest extends TestCase
         $this->assertSame($expected, $response);
     }
 
+    public function test_pool_info_keeps_stake_amounts_as_strings(): void
+    {
+        $this->mockResponses([
+            $this->createResponse(200, [
+                'pool_id' => 'pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy',
+                'hex' => '0f292fcaa02b8b2f9b3c8f9fd8e0bb21abedb692a6d5058df3ef2735',
+                'vrf_key' => '0b5245f9934ec2151116fb8ec00f35fd00e0aa3b075c4ed12cce440f999d8233',
+                'blocks_minted' => 69,
+                'blocks_epoch' => 4,
+                'live_stake' => '6900000000',
+                'live_size' => 0.42,
+                'live_saturation' => 0.93,
+                'live_delegators' => 127,
+                'active_stake' => '4200000000',
+                'active_size' => 0.43,
+                'declared_pledge' => '5000000000',
+                'live_pledge' => '5000000001',
+                'margin_cost' => 0.05,
+                'fixed_cost' => '340000000',
+                'reward_account' => 'stake1uxkptsa4lkr55jleztw43t37vgdn88l6ghclfwuxld2eykgpgvg3f',
+                'owners' => ['stake1u98nnlkvkk23vtvf9273uq7cph5ww6u2yq2389psuqet90sv4xv9v'],
+                'registration' => ['9f83e5484f543e05b52e99988272a31da373f3aab4c064c76db96643a355d9dc'],
+                'retirement' => [],
+            ]),
+        ]);
+
+        $expected = [
+            'live_stake' => '6900000000',
+            'active_stake' => '4200000000',
+            'declared_pledge' => '5000000000',
+            'live_pledge' => '5000000001',
+            'fixed_cost' => '340000000',
+        ];
+
+        $info = $this->blockfrost->getPoolInfo('pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy');
+
+        $this->assertSame($expected, array_intersect_key($info, $expected));
+    }
+
     public function test_failed_protocol_parameters(): void
     {
         $expected = [
