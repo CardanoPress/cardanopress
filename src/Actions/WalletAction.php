@@ -240,6 +240,7 @@ class WalletAction implements HookInterface
         if (false === $userId) {
             $password = wp_hash_password($stakeAddress);
 
+            // @phpstan-ignore identical.alwaysFalse (a plugin's own $wp_hasher can still return null)
             if (null === $password) {
                 $this->application->logger('actions')->error('Could not hash the password for a new wallet login.');
                 wp_send_json_error($this->messager::getAjaxMessage('somethingWrong'));

@@ -18,7 +18,7 @@
   ],
   "config": {
     "platform": {
-      "php": "7.4"
+      "php": "8.2"
     },
     "optimize-autoloader": true,
     "sort-packages": true,
@@ -39,7 +39,7 @@
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
-    "php": "^7.4|^8.2",
+    "php": "^8.2",
     "ext-json": "*"
   },
   "require-dev": {
@@ -62,6 +62,13 @@
     "analyse": "themeplate analyse",
     "lint": "themeplate lint",
     "fix": "themeplate fix",
-    "smoke": "@php bin/smoke.php"
+    "consumer": [
+      "@php bin/consumer.php",
+      "@composer -d .cache/consumer update --no-dev --no-interaction --no-progress",
+      "@composer -d .cache/consumer dump-autoload --classmap-authoritative --no-dev"
+    ],
+    "smoke": "@php bin/smoke.php",
+    "compat": "@php bin/compat.php",
+    "frozen": "@php bin/frozen.php"
   }
 }

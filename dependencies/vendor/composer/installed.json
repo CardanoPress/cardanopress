@@ -121,29 +121,29 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.19.5",
-            "version_normalized": "2.19.5.0",
+            "version": "dev-feat/demeter-provider",
+            "version_normalized": "dev-feat/demeter-provider",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "471a34bf4d4684d90798432cfedafde50e9f029e"
+                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/471a34bf4d4684d90798432cfedafde50e9f029e",
-                "reference": "471a34bf4d4684d90798432cfedafde50e9f029e",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/d1959d2df778e481eb37d3f3466569361fb095dd",
+                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "php": "^7.4|^8.2"
+                "php": "^8.2"
             },
             "require-dev": {
                 "automattic/jetpack-autoloader": "^5.0",
                 "coenjacobs/mozart": "^0.7.1",
                 "themeplate/tester": "^2.7"
             },
-            "time": "2026-12-11T08:38:02+00:00",
+            "time": "2026-12-13T09:45:11+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -151,11 +151,41 @@
                     "dependencies/compatibility.php"
                 ],
                 "psr-4": {
-                    "CardanoPress\\": "src",
-                    "CardanoPress\\Dependencies\\": "dependencies"
+                    "CardanoPress\\Dependencies\\": "dependencies",
+                    "CardanoPress\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
+            "scripts": {
+                "index.php": [
+                    "themeplate index.php"
+                ],
+                "setup": [
+                    "themeplate setup --wp-version=7.2.0"
+                ],
+                "analyse": [
+                    "themeplate analyse"
+                ],
+                "lint": [
+                    "themeplate lint"
+                ],
+                "fix": [
+                    "themeplate fix"
+                ],
+                "consumer": [
+                    "@php bin/consumer.php",
+                    "@composer -d .cache/consumer update --no-dev --no-interaction --no-progress",
+                    "@composer -d .cache/consumer dump-autoload --classmap-authoritative --no-dev"
+                ],
+                "smoke": [
+                    "@php bin/smoke.php"
+                ],
+                "compat": [
+                    "@php bin/compat.php"
+                ],
+                "frozen": [
+                    "@php bin/frozen.php"
+                ]
+            },
             "license": [
                 "GPL-2.0-only"
             ],
@@ -175,8 +205,8 @@
                 "wordpress"
             ],
             "support": {
-                "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.19.5"
+                "source": "https://github.com/CardanoPress/framework/tree/feat/demeter-provider",
+                "issues": "https://github.com/CardanoPress/framework/issues"
             },
             "install-path": "../cardanopress/framework"
         },

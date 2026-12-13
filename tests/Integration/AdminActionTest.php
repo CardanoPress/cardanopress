@@ -20,13 +20,11 @@ use PBWebDev\CardanoPress\Blockfrost;
 use ReflectionMethod;
 use ReflectionProperty;
 use Tests\LoadDependencies;
-use Tests\MakesAccessible;
 use WP_UnitTestCase;
 
 class AdminActionTest extends WP_UnitTestCase
 {
     use LoadDependencies;
-    use MakesAccessible;
 
     private const POOL_ID = 'pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy';
     private const OTHER_POOL_ID = 'pool1z5uqdk7dzdxaae5633fqfcu2eqzy3a3rgtuvy087fdld7yws0xt';
@@ -46,7 +44,7 @@ class AdminActionTest extends WP_UnitTestCase
             define('CARDANOPRESS_FILE', dirname(__DIR__, 2) . '/cardanopress.php');
         }
 
-        $instance = $this->accessible(new ReflectionProperty(Application::class, 'instance'));
+        $instance = (new ReflectionProperty(Application::class, 'instance'));
 
         if ($instance->isInitialized()) {
             $this->previous = $instance->getValue();
@@ -80,7 +78,7 @@ class AdminActionTest extends WP_UnitTestCase
         Blockfrost::useProjectIds('', '');
 
         if (null !== $this->previous) {
-            $this->accessible(new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
+            (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
         }
 
         parent::tear_down();
@@ -96,10 +94,10 @@ class AdminActionTest extends WP_UnitTestCase
         update_option(Admin::OPTION_KEY, $stored);
 
         $application = new Application(CARDANOPRESS_FILE);
-        $admin = $this->accessible(new ReflectionProperty(Application::class, 'admin'))->getValue($application);
+        $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
 
         foreach (['blockfrostFields', 'poolDelegationFields'] as $method) {
-            $this->accessible(new ReflectionMethod(Admin::class, $method))->invoke($admin);
+            (new ReflectionMethod(Admin::class, $method))->invoke($admin);
         }
 
         (new AdminAction())->setupHooks();

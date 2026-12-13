@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "55496a3d2fa42bf298c10eb37cb1762a",
+    "content-hash": "48e66e14e84543211aab31f0d3faa1be",
     "packages": [
         {
             "name": "2tvenom/cborencode",
@@ -116,21 +116,21 @@
         },
         {
             "name": "cardanopress/framework",
-            "version": "v2.19.5",
+            "version": "dev-feat/demeter-provider",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "471a34bf4d4684d90798432cfedafde50e9f029e"
+                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/471a34bf4d4684d90798432cfedafde50e9f029e",
-                "reference": "471a34bf4d4684d90798432cfedafde50e9f029e",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/d1959d2df778e481eb37d3f3466569361fb095dd",
+                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "php": "^7.4|^8.2"
+                "php": "^8.2"
             },
             "require-dev": {
                 "automattic/jetpack-autoloader": "^5.0",
@@ -143,11 +143,41 @@
                     "dependencies/compatibility.php"
                 ],
                 "psr-4": {
-                    "CardanoPress\\": "src",
-                    "CardanoPress\\Dependencies\\": "dependencies"
+                    "CardanoPress\\Dependencies\\": "dependencies",
+                    "CardanoPress\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
+            "scripts": {
+                "index.php": [
+                    "themeplate index.php"
+                ],
+                "setup": [
+                    "themeplate setup --wp-version=7.2.0"
+                ],
+                "analyse": [
+                    "themeplate analyse"
+                ],
+                "lint": [
+                    "themeplate lint"
+                ],
+                "fix": [
+                    "themeplate fix"
+                ],
+                "consumer": [
+                    "@php bin/consumer.php",
+                    "@composer -d .cache/consumer update --no-dev --no-interaction --no-progress",
+                    "@composer -d .cache/consumer dump-autoload --classmap-authoritative --no-dev"
+                ],
+                "smoke": [
+                    "@php bin/smoke.php"
+                ],
+                "compat": [
+                    "@php bin/compat.php"
+                ],
+                "frozen": [
+                    "@php bin/frozen.php"
+                ]
+            },
             "license": [
                 "GPL-2.0-only"
             ],
@@ -167,10 +197,10 @@
                 "wordpress"
             ],
             "support": {
-                "issues": "https://github.com/CardanoPress/framework/issues",
-                "source": "https://github.com/CardanoPress/framework/tree/v2.19.5"
+                "source": "https://github.com/CardanoPress/framework/tree/feat/demeter-provider",
+                "issues": "https://github.com/CardanoPress/framework/issues"
             },
-            "time": "2026-12-11T08:38:02+00:00"
+            "time": "2026-12-13T09:45:11+00:00"
         },
         {
             "name": "kermage/cardanophp",
@@ -269,18 +299,20 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "cardanopress/framework": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^7.4|^8.2",
+        "php": "^8.2",
         "ext-json": "*",
         "ext-fileinfo": "*",
         "ext-ctype": "*"
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "7.4"
+        "php": "8.2"
     },
     "plugin-api-version": "2.9.0"
 }

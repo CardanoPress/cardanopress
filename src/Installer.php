@@ -474,6 +474,7 @@ class Installer extends AbstractInstaller
             ) {
                 $password = wp_hash_password($stakeAddress);
 
+                // @phpstan-ignore identical.alwaysFalse (a plugin's own $wp_hasher can still return null)
                 if (null === $password) {
                     /* translators: %s: ID */
                     $this->log(sprintf(__('Could not update user %s', 'cardanopress'), $userId), 'error');

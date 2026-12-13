@@ -5,7 +5,7 @@ Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.2.99
 Stable tag: 1.36.9
-Requires PHP: 7.4
+Requires PHP: 8.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
 

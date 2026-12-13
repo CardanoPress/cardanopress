@@ -12,13 +12,11 @@ use PBWebDev\CardanoPress\Collection;
 use ReflectionMethod;
 use ReflectionProperty;
 use Tests\LoadDependencies;
-use Tests\MakesAccessible;
 use WP_UnitTestCase;
 
 class AdminTest extends WP_UnitTestCase
 {
     use LoadDependencies;
-    use MakesAccessible;
 
     private ?Application $previous = null;
 
@@ -31,7 +29,7 @@ class AdminTest extends WP_UnitTestCase
             define('CARDANOPRESS_FILE', dirname(__DIR__, 2) . '/cardanopress.php');
         }
 
-        $instance = $this->accessible(new ReflectionProperty(Application::class, 'instance'));
+        $instance = (new ReflectionProperty(Application::class, 'instance'));
 
         if ($instance->isInitialized()) {
             $this->previous = $instance->getValue();
@@ -41,7 +39,7 @@ class AdminTest extends WP_UnitTestCase
     public function tear_down(): void
     {
         if (null !== $this->previous) {
-            $this->accessible(new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
+            (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
         }
 
         parent::tear_down();
@@ -58,7 +56,7 @@ class AdminTest extends WP_UnitTestCase
         update_option(Admin::OPTION_KEY, $stored);
 
         $application = new Application(CARDANOPRESS_FILE);
-        $admin = $this->accessible(new ReflectionProperty(Application::class, 'admin'))->getValue($application);
+        $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
 
         foreach (
             [
@@ -73,7 +71,7 @@ class AdminTest extends WP_UnitTestCase
                 'managedRoleFields',
             ] as $method
         ) {
-            $this->accessible(new ReflectionMethod(Admin::class, $method))->invoke($admin);
+            (new ReflectionMethod(Admin::class, $method))->invoke($admin);
         }
 
         return $application;
