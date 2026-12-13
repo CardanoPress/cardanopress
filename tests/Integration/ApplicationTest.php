@@ -56,4 +56,93 @@ class ApplicationTest extends WP_UnitTestCase
         wp_set_current_user(0);
         $this->assertSame(0, $application->userProfile()->getData('ID'));
     }
+
+    /** @return array<string, array{array<string, mixed>, bool}> */
+    public function for_ready(): array
+    {
+        return [
+            'demeter only' => [['demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey']], true],
+            'demeter testnet only' => [
+                ['chain_testnet' => 'preview', 'demeter_api_key' => ['preview' => 'blockfrostPreviewKey']],
+                true,
+            ],
+            'blockfrost only' => [['blockfrost_project_id' => ['mainnet' => '', 'testnet' => 'preprodAbc']], true],
+            'a blockfrost project id for another network' => [
+                ['blockfrost_project_id' => ['mainnet' => 'preprodAbc', 'testnet' => '']],
+                false,
+            ],
+            'empty' => [[], false],
+        ];
+    }
+
+    /**
+     * @dataProvider for_ready
+     * @param array<string, mixed> $stored
+     */
+    public function test_ready(array $stored, bool $expected): void
+    {
+        update_option('cardanopress', $stored);
+
+        $this->assertSame($expected, (new Application(CARDANOPRESS_FILE))->isReady());
+    }
+
+    /** @return array<string, array{string, string, string, string}> */
+    public function for_network(): array
+    {
+        return [
+            'a visitor' => ['', 'mainnet', 'MAIN', 'addr1main'],
+            'a mainnet wallet' => ['mainnet', 'mainnet', 'MAIN', 'addr1main'],
+            'a testnet wallet' => ['testnet', 'testnet', 'TEST', 'addr_test1test'],
+            'a saved preview matching the testnet network' => ['preview', 'testnet', 'TEST', 'addr_test1test'],
+            'a saved preprod not matching it' => ['preprod', '', '', ''],
+        ];
+    }
+
+    /**
+     * Wallets connected before 1.36.5 can have preprod or preview saved as their network; one that is not
+     * the chosen testnet Network gets no pool and no payment address, never the mainnet ones.
+     *
+     * @dataProvider for_network
+     */
+    public function test_network(string $connected, string $network, string $ticker, string $address): void
+    {
+        update_option('cardanopress', [
+            'chain_provider' => 'demeter',
+            'chain_testnet' => 'preview',
+            'demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey', 'preview' => 'blockfrostPreviewKey'],
+            'delegation_pool_data' => [
+                'mainnet' => ['pool_id' => 'pool1main', 'ticker' => 'MAIN'],
+                'testnet' => ['pool_id' => 'pool1test', 'ticker' => 'TEST'],
+            ],
+            'payment_address' => ['mainnet' => 'addr1main', 'testnet' => 'addr_test1test'],
+        ]);
+
+        if ('' !== $connected) {
+            $userId = self::factory()->user->create();
+            update_user_meta($userId, 'cardanopress_connected_network', $connected);
+            wp_set_current_user($userId);
+        }
+
+        $application = new Application(CARDANOPRESS_FILE);
+
+        $this->assertSame($network, $application->getNetwork());
+        $this->assertSame($ticker, $application->delegationPool()['ticker'] ?? '');
+        $this->assertSame($address, $application->paymentAddress());
+    }
+
+    public function test_an_unready_testnet_wallet_gets_no_mainnet_pool(): void
+    {
+        update_option('cardanopress', [
+            'demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey'],
+            'delegation_pool_data' => ['mainnet' => ['pool_id' => 'pool1main', 'ticker' => 'MAIN']],
+        ]);
+        $userId = self::factory()->user->create();
+        update_user_meta($userId, 'cardanopress_connected_network', 'testnet');
+        wp_set_current_user($userId);
+
+        $application = new Application(CARDANOPRESS_FILE);
+
+        $this->assertSame('', $application->getNetwork());
+        $this->assertSame([], $application->delegationPool());
+    }
 }

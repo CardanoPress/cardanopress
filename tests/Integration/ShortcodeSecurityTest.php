@@ -157,6 +157,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
     {
         add_filter('cardanopress_public_options', static function ($keys) {
             $keys[] = 'blockfrost_project_id';
+            $keys[] = 'demeter_api_key';
             $keys[] = 'recaptcha_key';
 
             return $keys;
@@ -166,6 +167,10 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
 
         $this->assertSame('', $shortcode->doOption(['key' => 'blockfrost_project_id']));
         $this->assertSame('', $shortcode->doOption(['key' => 'blockfrost_project_id', 'sub' => 'mainnet']));
+        $this->assertSame('', $shortcode->doOption(['key' => 'demeter_api_key']));
+        $this->assertSame('', $shortcode->doOption(['key' => 'demeter_api_key', 'sub' => 'mainnet']));
+        $this->assertSame('', $shortcode->doOption(['key' => 'demeter_api_key', 'sub' => 'preprod']));
+        $this->assertSame('', $shortcode->doOption(['key' => 'demeter_api_key', 'sub' => 'preview']));
         $this->assertSame('', $shortcode->doOption(['key' => 'recaptcha_key', 'sub' => 'secret']));
         $this->assertSame('', $shortcode->doOption(['key' => 'unknown_key']));
     }
@@ -254,9 +259,16 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
             ->disableOriginalConstructor()
             ->onlyMethods(['option'])
             ->getMock();
-        $application->method('option')->willReturnCallback(
-            static fn (string $key) => 'recaptcha_key' === $key ? ['secret' => (string) $secret] : ''
-        );
+        $options = [
+            'recaptcha_key' => ['secret' => (string) $secret],
+            'blockfrost_project_id' => ['mainnet' => 'mainnetSecretKey', 'testnet' => 'preprodSecretKey'],
+            'demeter_api_key' => [
+                'mainnet' => 'blockfrostMainnetSecretKey',
+                'preprod' => 'blockfrostPreprodSecretKey',
+                'preview' => 'blockfrostPreviewSecretKey',
+            ],
+        ];
+        $application->method('option')->willReturnCallback(static fn (string $key) => $options[$key] ?? '');
 
         $shortcode = (new ReflectionClass(Shortcode::class))->newInstanceWithoutConstructor();
 
@@ -296,7 +308,7 @@ class ShortcodeSecurityTest extends WP_UnitTestCase
         $this->assertSame('', $this->pluginShortcode('secret')->doOption(['key' => 'payment_address']));
         $this->assertSame('', $this->pluginShortcode()->doOption(['key' => 'recaptcha_key']));
 
-        $method = (new ReflectionMethod(Shortcode::class, 'publicOptions'));
+        $method = new ReflectionMethod(Shortcode::class, 'publicOptions');
 
         $onKeys = $method->invoke($this->pluginShortcode('secret'));
         $offKeys = $method->invoke($this->pluginShortcode());

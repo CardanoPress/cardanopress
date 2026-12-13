@@ -1722,6 +1722,10 @@ return array(
 		'version' => 'dev-main',
 		'path'    => $baseDir . '/../src/Blockfrost.php'
 	),
+	'PBWebDev\\CardanoPress\\ChainSettings' => array(
+		'version' => 'dev-main',
+		'path'    => $baseDir . '/../src/ChainSettings.php'
+	),
 	'PBWebDev\\CardanoPress\\Collection' => array(
 		'version' => 'dev-main',
 		'path'    => $baseDir . '/../src/Collection.php'

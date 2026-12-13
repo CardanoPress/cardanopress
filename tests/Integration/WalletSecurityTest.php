@@ -501,6 +501,42 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $this->assertNotContains('editor', $this->roles($profile));
     }
 
+    /** @return array<string, array{string, bool}> */
+    public function for_saved_test_network(): array
+    {
+        return [
+            'matching the testnet network' => ['preprod', true],
+            'not matching it' => ['preview', false],
+        ];
+    }
+
+    /**
+     * Wallets connected before 1.36.5 can have preprod or preview saved as their network.
+     *
+     * @dataProvider for_saved_test_network
+     */
+    public function test_a_saved_test_network_checks_the_testnet_pool(string $network, bool $delegated): void
+    {
+        add_filter('cardanopress_allow_testnet_roles', '__return_true');
+        update_option('cardanopress', [
+            'chain_testnet' => 'preprod',
+            'demeter_api_key' => ['preprod' => 'blockfrostPreprodKey', 'preview' => 'blockfrostPreviewKey'],
+        ]);
+        $this->options['ua_additional_role'] = 'contributor';
+        $this->options['delegation_pool_id'] = ['mainnet' => 'pool1main', 'testnet' => 'pool1test'];
+        $profile = $this->connectedUser($network);
+        $history = [['pool_id' => 'pool1test', 'amount' => '5000000', 'active_epoch' => 500]];
+
+        (new CoreAction())->checkDelegationStatus(
+            'stake1test',
+            $network,
+            $profile,
+            $this->blockfrost([[200, []], [200, $history], [200, ['epoch' => 400]]])
+        );
+
+        $this->assertSame($delegated, in_array('contributor', $this->roles($profile), true));
+    }
+
     public function test_recheck_moves_a_daily_schedule_to_hourly(): void
     {
         $core = new CoreAction();

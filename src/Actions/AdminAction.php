@@ -11,6 +11,7 @@ use CardanoPress\Interfaces\HookInterface;
 use CardanoPress\Helpers\HttpHelper;
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Blockfrost;
+use PBWebDev\CardanoPress\ChainSettings;
 
 class AdminAction implements HookInterface
 {
@@ -41,10 +42,13 @@ class AdminAction implements HookInterface
             return $newValue;
         }
 
+        // The saved settings are the ones this save replaces, so the lookup uses the settings being saved.
+        $next = ChainSettings::fromOption($newValue);
+
         if (
             ! empty($newValue['delegation_pool_data']) && ! empty($oldValue['delegation_pool_data']) && (
                 $newValue['delegation_pool_id'] === $oldValue['delegation_pool_id'] ||
-                empty(array_filter($newValue['blockfrost_project_id']))
+                ! $next->hasAnyReadySide()
             )
         ) {
             return $newValue;
@@ -56,24 +60,16 @@ class AdminAction implements HookInterface
             return $newValue;
         }
 
-        // A form post never carries the pool data: keep it while the pool IDs and API Keys are unchanged.
+        // A form post never carries the pool data: keep it while the pool IDs and chain settings are unchanged.
         if (
             ! empty($newValue['delegation_pool_data']) &&
             $newValue['delegation_pool_id'] === ($oldValue['delegation_pool_id'] ?? null) &&
-            ($newValue['blockfrost_project_id'] ?? null) === ($oldValue['blockfrost_project_id'] ?? null)
+            $next->sameChainAs(ChainSettings::fromOption($oldValue))
         ) {
             return $newValue;
         }
 
-        // The keys loaded at init are the ones this save replaces.
-        if (is_array($newValue['blockfrost_project_id'] ?? null)) {
-            Blockfrost::useProjectIds(
-                (string) ($newValue['blockfrost_project_id']['mainnet'] ?? ''),
-                (string) ($newValue['blockfrost_project_id']['testnet'] ?? '')
-            );
-        }
-
-        $newValue['delegation_pool_data'] = $this->getPoolDetails($newValue['delegation_pool_id']);
+        $newValue['delegation_pool_data'] = $this->getPoolDetails($newValue['delegation_pool_id'], $next);
 
         return $newValue;
     }
@@ -82,11 +78,12 @@ class AdminAction implements HookInterface
     {
         $optionsValue = get_option(Admin::OPTION_KEY, []);
         $poolData = $optionsValue['delegation_pool_data'] ?? [];
+        $settings = ChainSettings::current();
         // Only pools that can be looked up and have no data; a failed lookup waits for the retry window.
         $missing = array_filter(
             $optionsValue['delegation_pool_id'] ?? [],
-            static function ($poolId, $network) use ($poolData): bool {
-                return '' !== $poolId && Blockfrost::isReady($network) && empty($poolData[$network]);
+            static function ($poolId, $network) use ($poolData, $settings): bool {
+                return '' !== $poolId && $settings->isReady($network) && empty($poolData[$network]);
             },
             ARRAY_FILTER_USE_BOTH
         );
@@ -95,7 +92,7 @@ class AdminAction implements HookInterface
             return;
         }
 
-        $found = $this->getPoolDetails($missing);
+        $found = $this->getPoolDetails($missing, $settings);
 
         // Hold back only the pools still missing, so loads within the window do not try them again.
         set_transient(self::POOL_RETRY_KEY, array_diff_key($missing, array_filter($found)), HOUR_IN_SECONDS);
@@ -113,16 +110,17 @@ class AdminAction implements HookInterface
      * @param array<string, string> $poolIds
      * @return array<string, array<string, mixed>>
      */
-    protected function getPoolDetails(array $poolIds): array
+    protected function getPoolDetails(array $poolIds, ChainSettings $settings): array
     {
         $poolDetails = [];
 
         foreach ($poolIds as $network => $poolId) {
-            if ('' === $poolId || ! Blockfrost::isReady($network)) {
+            if ('' === $poolId || ! $settings->isReady($network)) {
                 continue;
             }
 
             $blockfrost = new Blockfrost($network);
+            $blockfrost->setClient($settings->client($network));
             $poolDetails[$network] = $blockfrost->getPoolDetails($poolId);
 
             if (! empty($poolDetails[$network])) {

@@ -164,6 +164,24 @@ class Blockfrost extends AbstractBlockfrost
         'testnet' => '',
     );
 
+    /**
+     * Queries the site's Chain Provider. A network that is not ready gets a client that answers every
+     * request itself, so nothing is sent; the framework's constructor would pick the host from the API
+     * Key's prefix, which a Demeter key does not have.
+     *
+     * @param string $queryNetwork The wallet's network: mainnet or testnet, or a saved preprod or preview.
+     */
+    public function __construct(string $queryNetwork, ?LoggerInterface $logger = null)
+    {
+        $this->client = ChainSettings::current()->client($queryNetwork);
+
+        if (null !== $logger) {
+            $this->setLogger($logger);
+        }
+
+        $this->initialize();
+    }
+
     protected function initialize(): void
     {
         do_action('cardanopress_blockfrost_init', $this);
@@ -180,20 +198,41 @@ class Blockfrost extends AbstractBlockfrost
         $this->logger = $logger;
     }
 
+    /**
+     * Overrides the saved Blockfrost Project IDs for this request, on a site whose Chain Provider is
+     * Blockfrost; on a Demeter site it changes nothing. Empty values keep the saved ones.
+     *
+     * @deprecated 2.0.0 The settings hold the API Keys; ChainSettings reads them.
+     */
     public static function useProjectIds(string $mainnet, string $testnet): void
     {
         self::$projectIds['mainnet'] = $mainnet;
         self::$projectIds['testnet'] = $testnet;
     }
 
+    /**
+     * The Project IDs useProjectIds() set for this request.
+     *
+     * @internal
+     * @return array<string, string>
+     */
+    public static function projectIdOverrides(): array
+    {
+        return self::$projectIds;
+    }
+
+    /**
+     * The API Key the site's Chain Provider gets for a wallet network, or empty when it is not ready.
+     * The name dates from Blockfrost, which calls its API Keys Project IDs.
+     */
     public static function getProjectId(string $network): string
     {
-        return self::$projectIds[$network] ?? '';
+        return ChainSettings::current()->apiKey($network);
     }
 
     public static function isReady(string $network): bool
     {
-        return '' !== self::getProjectId($network);
+        return ChainSettings::current()->isReady($network);
     }
 
     public function setClient(BlockfrostClient $client): void

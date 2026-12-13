@@ -11,6 +11,7 @@ use CardanoPress\Helpers\NumberHelper;
 use CardanoPress\Interfaces\HookInterface;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Blockfrost;
+use PBWebDev\CardanoPress\ChainSettings;
 use PBWebDev\CardanoPress\Collection;
 use PBWebDev\CardanoPress\Manifest;
 use PBWebDev\CardanoPress\Profile;
@@ -380,6 +381,7 @@ class CoreAction implements HookInterface
         }
 
         $poolIds = (array) $this->application->option('delegation_pool_id');
+        $poolId = $poolIds[ChainSettings::current()->side($queryNetwork)] ?? null;
         $minimum = $this->application->option('ua_required_amount');
         $complete = true;
         $wanted = [];
@@ -394,9 +396,9 @@ class CoreAction implements HookInterface
 
             do_action('cardanopress_account_history', $stakeAddress, $response, $page);
 
-            $wanted = array_filter($response, function ($history) use ($poolIds, $queryNetwork, $minimum) {
+            $wanted = array_filter($response, function ($history) use ($poolId, $minimum) {
                 return (
-                    $history['pool_id'] === ($poolIds[$queryNetwork] ?? null) &&
+                    $history['pool_id'] === $poolId &&
                     NumberHelper::lovelaceToAda((int) $history['amount']) >= $minimum
                 );
             });

@@ -405,6 +405,7 @@ return array(
     'PBWebDev\\CardanoPress\\Admin' => $baseDir . '/../src/Admin.php',
     'PBWebDev\\CardanoPress\\Application' => $baseDir . '/../src/Application.php',
     'PBWebDev\\CardanoPress\\Blockfrost' => $baseDir . '/../src/Blockfrost.php',
+    'PBWebDev\\CardanoPress\\ChainSettings' => $baseDir . '/../src/ChainSettings.php',
     'PBWebDev\\CardanoPress\\Collection' => $baseDir . '/../src/Collection.php',
     'PBWebDev\\CardanoPress\\Compatibility' => $baseDir . '/../src/Compatibility.php',
     'PBWebDev\\CardanoPress\\Component' => $baseDir . '/../src/Component.php',

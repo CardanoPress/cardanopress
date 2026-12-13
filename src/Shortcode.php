@@ -79,7 +79,7 @@ class Shortcode extends AbstractShortcode
         $keys = (array) apply_filters('cardanopress_public_options', $defaults);
 
         return array_values(array_filter($keys, static function ($key) {
-            return is_string($key) && 1 !== preg_match('/^(blockfrost|recaptcha)_/i', $key);
+            return is_string($key) && 1 !== preg_match('/^(blockfrost|demeter|recaptcha)_/i', $key);
         }));
     }
 

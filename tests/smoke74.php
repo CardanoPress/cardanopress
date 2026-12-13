@@ -185,10 +185,23 @@ $check('readiness classes', static function () use ($root, $filemap, $relative):
     return count($loaded) . ' files, none from src/Chain/';
 });
 
-$check('core classes', static function () use ($classmap): string {
-    $classes = array_filter(array_keys($classmap), static function (string $class): bool {
-        return 0 === strpos($class, 'PBWebDev\CardanoPress\\');
-    });
+$check('core classes', static function () use ($root, $classmap): string {
+    $classes = [];
+    $src = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/src', FilesystemIterator::SKIP_DOTS));
+
+    foreach ($src as $file) {
+        if ('php' === $file->getExtension() && 'index.php' !== $file->getFilename()) {
+            $path = substr($file->getPathname(), strlen($root . '/src/'), -4);
+            $classes[] = 'PBWebDev\CardanoPress\\' . str_replace('/', '\\', $path);
+        }
+    }
+
+    // The bundle's classmap is all the autoloader knows: a class missing from it never loads on a site.
+    $unmapped = array_diff($classes, array_keys($classmap));
+
+    if ([] !== $unmapped) {
+        throw new RuntimeException('not in the bundled classmap: ' . implode(', ', $unmapped));
+    }
 
     foreach ($classes as $class) {
         if (! class_exists($class) && ! interface_exists($class) && ! trait_exists($class)) {

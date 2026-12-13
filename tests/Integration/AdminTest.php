@@ -8,6 +8,7 @@ namespace Tests\Integration;
 
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Application;
+use PBWebDev\CardanoPress\ChainSettings;
 use PBWebDev\CardanoPress\Collection;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -29,7 +30,7 @@ class AdminTest extends WP_UnitTestCase
             define('CARDANOPRESS_FILE', dirname(__DIR__, 2) . '/cardanopress.php');
         }
 
-        $instance = (new ReflectionProperty(Application::class, 'instance'));
+        $instance = new ReflectionProperty(Application::class, 'instance');
 
         if ($instance->isInitialized()) {
             $this->previous = $instance->getValue();
@@ -60,6 +61,8 @@ class AdminTest extends WP_UnitTestCase
 
         foreach (
             [
+                'chainProviderFields',
+                'demeterFields',
                 'blockfrostFields',
                 'googleRecaptchaFields',
                 'poolDelegationFields',
@@ -83,6 +86,9 @@ class AdminTest extends WP_UnitTestCase
         $networks = ['mainnet' => '', 'testnet' => ''];
 
         return [
+            'chain provider' => ['chain_provider', ''],
+            'testnet network' => ['chain_testnet', ''],
+            'demeter keys' => ['demeter_api_key', ['mainnet' => '', 'preprod' => '', 'preview' => '']],
             'recaptcha keys' => ['recaptcha_key', ['site' => '', 'secret' => '']],
             'delegation pool' => ['delegation_pool_id', $networks],
             'payment amount' => ['payment_amount', '1'],
@@ -107,6 +113,38 @@ class AdminTest extends WP_UnitTestCase
         ]);
 
         $this->assertSame($expected, $application->option($key));
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public function for_unset_chain_settings(): array
+    {
+        return [
+            'posted empty' => [['chain_provider' => '', 'chain_testnet' => '']],
+            'not posted' => [[]],
+        ];
+    }
+
+    /**
+     * An upgraded site keeps Blockfrost through any later save while its Chain Provider stays unset.
+     *
+     * @dataProvider for_unset_chain_settings
+     * @param array<string, mixed> $posted
+     */
+    public function test_saving_unset_chain_settings_keeps_them_unset(array $posted): void
+    {
+        $projectIds = ['mainnet' => 'mainnetProjectId', 'testnet' => 'preprodProjectId'];
+        $application = $this->application(['blockfrost_project_id' => $projectIds]);
+
+        update_option(Admin::OPTION_KEY, $posted + ['blockfrost_project_id' => $projectIds]);
+
+        $saved = get_option(Admin::OPTION_KEY);
+        $settings = ChainSettings::current();
+
+        $this->assertSame('', $saved['chain_provider'] ?? '');
+        $this->assertSame('', $saved['chain_testnet'] ?? '');
+        $this->assertSame('', $application->option('chain_provider'));
+        $this->assertSame('blockfrost', $settings->provider());
+        $this->assertSame('preprod', $settings->network('testnet'));
     }
 
     public function test_wanted_policy_ids_without_saved_policy_ids(): void

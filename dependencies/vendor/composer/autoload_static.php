@@ -446,6 +446,7 @@ class ComposerStaticInit55496a3d2fa42bf298c10eb37cb1762a
         'PBWebDev\\CardanoPress\\Admin' => __DIR__ . '/../..' . '/../src/Admin.php',
         'PBWebDev\\CardanoPress\\Application' => __DIR__ . '/../..' . '/../src/Application.php',
         'PBWebDev\\CardanoPress\\Blockfrost' => __DIR__ . '/../..' . '/../src/Blockfrost.php',
+        'PBWebDev\\CardanoPress\\ChainSettings' => __DIR__ . '/../..' . '/../src/ChainSettings.php',
         'PBWebDev\\CardanoPress\\Collection' => __DIR__ . '/../..' . '/../src/Collection.php',
         'PBWebDev\\CardanoPress\\Compatibility' => __DIR__ . '/../..' . '/../src/Compatibility.php',
         'PBWebDev\\CardanoPress\\Component' => __DIR__ . '/../..' . '/../src/Component.php',
