@@ -26,17 +26,24 @@ abstract class AbstractHandler implements HandlerInterface {
 
 	protected function forced_refresh( string $key ): bool {
 
-		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
-			return false;
-		}
-
 		// phpcs:ignore WordPress.Security.NonceVerification
 		if ( empty( $_REQUEST[ $this->storage::PREFIX . 'refresh' ] ) ) {
 			return false;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification
-		return in_array( $key, (array) $_REQUEST[ $this->storage::PREFIX . 'refresh' ], true );
+		if ( ! in_array( $key, (array) $_REQUEST[ $this->storage::PREFIX . 'refresh' ], true ) ) {
+			return false;
+		}
+
+		// current_user_can() loads before plugins but needs the pluggable wp_get_current_user(); until then, nobody is allowed.
+		if ( ! function_exists( 'wp_get_current_user' ) ) {
+			return false;
+		}
+
+		$capability = (string) apply_filters( 'themeplate_cache_refresh_capability', 'manage_options', $key );
+
+		return '' !== $capability && current_user_can( $capability );
 
 	}
 
