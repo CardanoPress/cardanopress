@@ -399,6 +399,54 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         return $this->userData($profile->getData('ID'))->roles;
     }
 
+    /** @return array<string, array{array<string, mixed>|null, int}> */
+    public function for_asset_metadata(): array
+    {
+        $metadata = [
+            'name' => 'Test',
+            'description' => '',
+            'ticker' => 'TST',
+            'url' => '',
+            'logo' => '',
+            'decimals' => 0,
+        ];
+
+        return [
+            'registry metadata' => [$metadata, 12 * 3600],
+            'no registry metadata' => [null, 3600],
+        ];
+    }
+
+    /**
+     * Registry metadata missing now can still arrive, so that answer is kept only an hour.
+     *
+     * @dataProvider for_asset_metadata
+     * @param array<string, mixed>|null $metadata
+     */
+    public function test_asset_details_are_cached_shorter_without_registry_metadata(?array $metadata, int $ttl): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('mainnet');
+        $asset = [
+            'asset' => $unit,
+            'policy_id' => $policyId,
+            'asset_name' => '74657374',
+            'fingerprint' => 'asset1test',
+            'quantity' => '1',
+            'onchain_metadata' => null,
+            'metadata' => $metadata,
+        ];
+        $blockfrost = $this->blockfrost([[200, [['unit' => $unit, 'quantity' => '1']]], [200, $asset]]);
+
+        (new CoreAction())->checkWalletAssets('stake1test', $profile, $blockfrost);
+
+        $key = CoreAction::ASSET_CACHE_PREFIX . md5('mainnet|' . $unit);
+        $this->assertSame($asset, get_transient($key));
+        $this->assertEqualsWithDelta(time() + $ttl, (int) get_option('_transient_timeout_' . $key), 5);
+    }
+
     public function test_asset_roles_are_kept_when_a_blockfrost_call_fails(): void
     {
         $this->options['asset_access'] = [['id' => str_repeat('a', 56), 'role' => 'editor']];

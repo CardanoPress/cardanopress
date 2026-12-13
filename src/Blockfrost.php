@@ -153,8 +153,8 @@ use CardanoPress\Foundation\AbstractBlockfrost;
  *     asset_name: string,
  *     fingerprint: string,
  *     quantity: string,
- *     onchain_metadata: array<string, mixed>,
- *     metadata: AssetMetadata,
+ *     onchain_metadata: array<string, mixed>|null,
+ *     metadata: AssetMetadata|null,
  * }
  */
 class Blockfrost extends AbstractBlockfrost
@@ -336,7 +336,16 @@ class Blockfrost extends AbstractBlockfrost
     {
         $response = $this->request('pools/' . rawurlencode($id));
 
-        return 200 === $response['status_code'] ? $response['data'] : [];
+        if (200 !== $response['status_code']) {
+            return [];
+        }
+
+        // Demeter sends the count as a float.
+        if (isset($response['data']['live_delegators'])) {
+            $response['data']['live_delegators'] = (int) $response['data']['live_delegators'];
+        }
+
+        return $response['data'];
     }
 
     /** @return PoolDetails|array{} */

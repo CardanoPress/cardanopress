@@ -184,6 +184,18 @@ class BlockfrostTest extends TestCase
         $this->assertSame($expected, array_intersect_key($info, $expected));
     }
 
+    /** A Chain Provider can send the delegator count as a float. */
+    public function test_pool_info_counts_live_delegators_as_an_int(): void
+    {
+        $this->mockResponses([
+            new Response(200, [], '{"pool_id":"pool1test","live_delegators":133.0}'),
+        ]);
+
+        $info = $this->blockfrost->getPoolInfo('pool1test');
+
+        $this->assertSame(133, $info['live_delegators'] ?? null);
+    }
+
     public function test_failed_protocol_parameters(): void
     {
         $expected = [

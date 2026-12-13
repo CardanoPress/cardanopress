@@ -273,8 +273,9 @@ class CoreAction implements HookInterface
             return null;
         }
 
+        // Registry metadata missing now can still arrive, so that answer is kept only an hour.
         if (! empty($data)) {
-            set_transient($key, $data, 12 * HOUR_IN_SECONDS);
+            set_transient($key, $data, null === ($data['metadata'] ?? null) ? HOUR_IN_SECONDS : 12 * HOUR_IN_SECONDS);
         }
 
         return $data;

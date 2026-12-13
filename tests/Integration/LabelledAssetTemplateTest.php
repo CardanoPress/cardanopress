@@ -64,4 +64,30 @@ class LabelledAssetTemplateTest extends WP_UnitTestCase
 
         $this->assertSame('<span class="text-2xl">--0--</span>', trim($html));
     }
+
+    /** @return array<string, array{mixed}> */
+    public function for_no_onchain_metadata(): array
+    {
+        return [
+            'empty object' => [[]],
+            'null' => [null],
+        ];
+    }
+
+    /**
+     * Blockfrost answers an asset without on-chain metadata with null, Demeter with {}.
+     *
+     * @dataProvider for_no_onchain_metadata
+     * @param mixed $onchainMetadata
+     */
+    public function test_name_without_onchain_metadata_is_the_asset_name($onchainMetadata): void
+    {
+        $asset = (new Collection([
+            'policy_id' => 'abc123',
+            'asset_name' => '000de1402d2d302d2d',
+            'onchain_metadata' => $onchainMetadata,
+        ]))->filteredAsset(1);
+
+        $this->assertSame('<span class="text-2xl">--0--</span>', trim($this->render('asset-name', $asset)));
+    }
 }
