@@ -34,13 +34,19 @@ class InstallerTest extends WP_UnitTestCase
         parent::tear_down();
     }
 
+    private const BLOCKFROST_SITE = ['blockfrost_project_id' => ['mainnet' => 'mainnetAbc', 'testnet' => '']];
+
+    /** @param array<string, mixed> $stored */
     private function shutdownNotice(
-        string $phpVersion,
         string $role = 'administrator',
         bool $dismissed = false,
         string $extraCapability = '',
-        bool $superAdmin = false
+        bool $superAdmin = false,
+        array $stored = self::BLOCKFROST_SITE,
+        string $today = '2026-12-13'
     ): string {
+        update_option('cardanopress', $stored);
+
         $userId = self::factory()->user->create(['role' => $role]);
 
         if ($superAdmin && is_multisite()) {
@@ -59,14 +65,14 @@ class InstallerTest extends WP_UnitTestCase
         $application->userProfile()->dismissNotice('blockfrost', ! $dismissed);
 
         $installer = new class ($application) extends Installer {
-            public string $phpVersion;
+            public string $today;
 
-            protected function phpVersion(): string
+            protected function today(): string
             {
-                return $this->phpVersion;
+                return $this->today;
             }
         };
-        $installer->phpVersion = $phpVersion;
+        $installer->today = $today;
 
         ob_start();
         $installer->noticeBlockfrostShutdown();
@@ -75,47 +81,78 @@ class InstallerTest extends WP_UnitTestCase
     }
 
     /** On a network, the super admin is the administrator who holds `activate_plugins`. */
-    private function administratorNotice(string $phpVersion, bool $dismissed = false): string
+    private function administratorNotice(bool $dismissed = false, string $today = '2026-12-13'): string
     {
-        return $this->shutdownNotice($phpVersion, 'administrator', $dismissed, '', true);
+        return $this->shutdownNotice('administrator', $dismissed, '', true, self::BLOCKFROST_SITE, $today);
     }
 
-    public function test_shutdown_notice_names_the_dates_and_the_next_requirements(): void
+    public function test_shutdown_notice_names_the_dates_and_how_to_switch(): void
     {
-        $notice = $this->administratorNotice('7.4.33');
+        $notice = $this->administratorNotice();
 
         $this->assertStringContainsString('December 15, 2026', $notice);
         $this->assertStringContainsString('December 30, 2026', $notice);
         $this->assertStringContainsString('January 31, 2027', $notice);
-        $this->assertStringContainsString('Demeter', $notice);
-        $this->assertStringContainsString('PHP 8.2', $notice);
-        $this->assertStringContainsString('7.4.33', $notice);
+        $this->assertStringContainsString('Demeter API Key', $notice);
+        $this->assertStringContainsString('admin.php?page=cardanopress', $notice);
     }
 
-    /** @return array<string, array{string, bool}> */
-    public function for_php_version(): array
+    /** @return array<string, array{string, string[], string[]}> */
+    public function for_day(): array
     {
         return [
-            '7.4' => ['7.4.33', false],
-            'last 8.1' => ['8.1.99', false],
-            'first 8.2' => ['8.2.0', true],
-            'later 8.x' => ['8.3.14', true],
+            'the day preview closes' => ['2026-12-15', ['December 15, 2026', 'December 30, 2026'], []],
+            'after preview closes' => ['2026-12-16', ['December 30, 2026'], ['December 15, 2026']],
+            'after preprod closes' => ['2026-12-31', ['January 31, 2027'], ['December 30, 2026']],
+            'after mainnet closes' => ['2027-02-01', ['has shut down'], ['January 31, 2027', 'is shutting down']],
         ];
     }
 
-    /** @dataProvider for_php_version */
-    public function test_shutdown_notice_is_dismissible_only_from_php_8_2(string $phpVersion, bool $dismissible): void
+    /**
+     * @dataProvider for_day
+     * @param string[] $shown
+     * @param string[] $hidden
+     */
+    public function test_shutdown_notice_names_only_the_dates_to_come(string $today, array $shown, array $hidden): void
     {
-        $notice = $this->administratorNotice($phpVersion);
+        $notice = $this->administratorNotice(false, $today);
 
-        $this->assertNotSame('', $notice);
-        $this->assertSame($dismissible, false !== strpos($notice, 'is-dismissible'));
-        $this->assertSame($dismissible, '' === $this->administratorNotice($phpVersion, true));
+        foreach ($shown as $text) {
+            $this->assertStringContainsString($text, $notice);
+        }
+
+        foreach ($hidden as $text) {
+            $this->assertStringNotContainsString($text, $notice);
+        }
+    }
+
+    public function test_shutdown_notice_is_dismissible(): void
+    {
+        $this->assertStringContainsString('is-dismissible', $this->administratorNotice());
+        $this->assertSame('', $this->administratorNotice(true));
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public function for_not_on_blockfrost(): array
+    {
+        return [
+            'demeter chosen beside a project id' => [['chain_provider' => 'demeter'] + self::BLOCKFROST_SITE],
+            'nothing saved' => [[]],
+        ];
+    }
+
+    /**
+     * @dataProvider for_not_on_blockfrost
+     * @param array<string, mixed> $stored
+     */
+    public function test_shutdown_notice_is_only_for_sites_on_blockfrost(array $stored): void
+    {
+        $this->assertSame('', $this->shutdownNotice('administrator', false, '', true, $stored));
     }
 
     public function test_shutdown_notice_is_only_for_administrators(): void
     {
-        $this->assertSame('', $this->shutdownNotice('7.4.33', 'subscriber'));
+        $this->assertSame('', $this->shutdownNotice('subscriber'));
     }
 
     public function test_shutdown_notice_is_hidden_from_site_administrators_on_a_network(): void
@@ -124,41 +161,61 @@ class InstallerTest extends WP_UnitTestCase
             $this->markTestSkipped('A site administrator holds activate_plugins only on a network.');
         }
 
-        $this->assertSame('', $this->shutdownNotice('7.4.33'));
+        $this->assertSame('', $this->shutdownNotice());
     }
 
     public function test_network_admin_shutdown_notice_has_the_same_text(): void
     {
-        $siteNotice = $this->shutdownNotice('7.4.33', 'administrator', false, 'manage_network_plugins');
+        $siteNotice = $this->shutdownNotice('administrator', false, 'manage_network_plugins');
 
         set_current_screen('dashboard-network');
 
-        $networkNotice = $this->shutdownNotice('7.4.33', 'administrator', false, 'manage_network_plugins');
+        $networkNotice = $this->shutdownNotice('administrator', false, 'manage_network_plugins');
 
         $this->assertNotSame('', $networkNotice);
         $this->assertSame($siteNotice, $networkNotice);
     }
 
-    /** @dataProvider for_php_version */
-    public function test_network_admin_shutdown_notice_is_dismissible_only_from_php_8_2(
-        string $phpVersion,
-        bool $dismissible
-    ): void {
+    public function test_network_admin_shutdown_notice_is_dismissible(): void
+    {
         set_current_screen('dashboard-network');
 
-        $notice = $this->shutdownNotice($phpVersion, 'subscriber', false, 'manage_network_plugins');
-        $dismissedNotice = $this->shutdownNotice($phpVersion, 'subscriber', true, 'manage_network_plugins');
+        $notice = $this->shutdownNotice('subscriber', false, 'manage_network_plugins');
+        $dismissedNotice = $this->shutdownNotice('subscriber', true, 'manage_network_plugins');
 
-        $this->assertNotSame('', $notice);
-        $this->assertSame($dismissible, false !== strpos($notice, 'is-dismissible'));
-        $this->assertSame($dismissible, '' === $dismissedNotice);
+        $this->assertStringContainsString('is-dismissible', $notice);
+        $this->assertSame('', $dismissedNotice);
     }
 
     public function test_network_admin_shutdown_notice_is_hidden_from_site_administrators(): void
     {
         set_current_screen('dashboard-network');
 
-        $this->assertSame('', $this->shutdownNotice('7.4.33'));
+        $this->assertSame('', $this->shutdownNotice());
+    }
+
+    public function test_not_ready_notice_names_the_chain_provider(): void
+    {
+        update_option('cardanopress', []);
+        $installer = new Installer(new Application(CARDANOPRESS_FILE));
+
+        ob_start();
+        $installer->noticeApplicationNotReady();
+        $notice = (string) ob_get_clean();
+
+        $this->assertStringContainsString('needs an API Key from its Chain Provider', $notice);
+        $this->assertStringNotContainsString('Blockfrost', $notice);
+    }
+
+    public function test_not_ready_notice_is_hidden_once_a_side_is_ready(): void
+    {
+        update_option('cardanopress', ['demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey']]);
+        $installer = new Installer(new Application(CARDANOPRESS_FILE));
+
+        ob_start();
+        $installer->noticeApplicationNotReady();
+
+        $this->assertSame('', ob_get_clean());
     }
 
     public function test_only_the_shutdown_notice_is_hooked_to_network_admin(): void
@@ -169,6 +226,7 @@ class InstallerTest extends WP_UnitTestCase
         $notices = [
             'noticeApplicationNotReady',
             'noticeBlockfrostShutdown',
+            'noticeApiKeyWarnings',
             'noticePluginReview',
             'noticePossibleIssues',
             'noticeMemberPages',
@@ -239,7 +297,7 @@ class InstallerTest extends WP_UnitTestCase
         $profile->saveStake('stake1address');
         $password = (new WP_User($userId))->user_pass;
 
-        // On PHP 7.4, wp_hash_password() returns null for a filtered algorithm that password_hash() rejects.
+        // wp_hash_password() hands back whatever a plugin's own $wp_hasher returns.
         $GLOBALS['wp_hasher'] = new class {
             public function CheckPassword(string $password, string $hash): bool
             {

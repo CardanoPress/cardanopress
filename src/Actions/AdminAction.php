@@ -17,6 +17,9 @@ class AdminAction implements HookInterface
 {
     public const METADATA_RECURSION_LIMIT = 2;
     public const POOL_RETRY_KEY = 'cardanopress_pool_retry';
+    /** Followed by the user ID: the API Key warnings that user's last save raised. */
+    public const KEY_WARNINGS_PREFIX = 'cardanopress_key_warnings_';
+    private const NETWORK_MAGIC = ['mainnet' => 764824073, 'preprod' => 1, 'preview' => 2];
 
     /** @var array<string, array<string, mixed>>|null Pool data the page-load check is saving, only while it saves. */
     private ?array $checkedPoolData = null;
@@ -25,8 +28,115 @@ class AdminAction implements HookInterface
     {
         add_filter('pre_update_option_' . Admin::OPTION_KEY, [$this, 'savePoolDetails'], 10, 2);
         add_action('themeplate_page_' . Admin::OPTION_KEY . '_load', [$this, 'checkPoolDetails']);
+        add_action('update_option_' . Admin::OPTION_KEY, [$this, 'checkApiKeys'], 10, 2);
+        // A site's first save adds the option, and that runs no update hook.
+        add_action('add_option_' . Admin::OPTION_KEY, [$this, 'checkFirstApiKeys'], 10, 2);
     }
 
+    /** @param mixed $value */
+    public function checkFirstApiKeys(string $option, $value): void
+    {
+        $this->checkApiKeys([], $value);
+    }
+
+    /**
+     * Asks each API Key that changed for the genesis of the Network it was saved for. It only warns: the save stands.
+     *
+     * @param mixed $oldValue
+     * @param mixed $newValue
+     */
+    public function checkApiKeys($oldValue, $newValue): void
+    {
+        $userId = get_current_user_id();
+        $changed = $this->changedApiKeys($oldValue, $newValue);
+
+        if (0 === $userId || [] === $changed) {
+            return;
+        }
+
+        $warnings = [];
+
+        foreach ($changed as [$provider, $network, $apiKey]) {
+            $warning = $this->checkApiKey($provider, $network, $apiKey);
+
+            if ('' !== $warning) {
+                $warnings[] = $warning;
+            }
+        }
+
+        // A transient, since the settings page redirects after the save.
+        if ([] === $warnings) {
+            delete_transient(self::KEY_WARNINGS_PREFIX . $userId);
+        } else {
+            set_transient(self::KEY_WARNINGS_PREFIX . $userId, $warnings, HOUR_IN_SECONDS);
+        }
+    }
+
+    /**
+     * @param mixed $oldValue
+     * @param mixed $newValue
+     * @return array<int, array{string, string, string}> Provider, Network and API Key of each changed key.
+     */
+    private function changedApiKeys($oldValue, $newValue): array
+    {
+        $fields = [
+            'blockfrost' => [
+                'blockfrost_project_id',
+                ['mainnet' => 'mainnet', 'testnet' => ChainSettings::fromOption($newValue)->network('testnet')],
+            ],
+            'demeter' => ['demeter_api_key', ['mainnet' => 'mainnet', 'preprod' => 'preprod', 'preview' => 'preview']],
+        ];
+        $changed = [];
+
+        foreach ($fields as $provider => [$key, $networks]) {
+            $old = is_array($oldValue) && is_array($oldValue[$key] ?? null) ? $oldValue[$key] : [];
+            $new = is_array($newValue) && is_array($newValue[$key] ?? null) ? $newValue[$key] : [];
+
+            foreach ($networks as $field => $network) {
+                $apiKey = $new[$field] ?? '';
+
+                if ('' !== $network && is_string($apiKey) && '' !== $apiKey && $apiKey !== ($old[$field] ?? '')) {
+                    $changed[] = [$provider, $network, $apiKey];
+                }
+            }
+        }
+
+        return $changed;
+    }
+
+    private function checkApiKey(string $provider, string $network, string $apiKey): string
+    {
+        $response = ChainSettings::keyClient($provider, $network, $apiKey, 0)
+            ->request('GET', 'genesis', ['timeout' => 3, 'connect_timeout' => 3]);
+        $subject = 'demeter' === $provider
+            ? __('Demeter API Key', 'cardanopress')
+            : __('Blockfrost Project ID', 'cardanopress');
+        $magic = $response['data']['network_magic'] ?? null;
+
+        if (200 === $response['status_code'] && is_int($magic)) {
+            if (self::NETWORK_MAGIC[$network] === $magic) {
+                return '';
+            }
+
+            $actual = array_search($magic, self::NETWORK_MAGIC, true);
+
+            return sprintf(
+                /* translators: 1: API Key name, 2: the Network it was saved for, 3: the Network it belongs to */
+                __('The %1$s for %2$s belongs to %3$s.', 'cardanopress'),
+                $subject,
+                ucfirst($network),
+                false === $actual ? __('another Network', 'cardanopress') : ucfirst($actual)
+            );
+        }
+
+        if (in_array($response['status_code'], [401, 403], true)) {
+            /* translators: 1: API Key name, 2: the Network it was saved for */
+            return sprintf(__('The %1$s for %2$s was rejected.', 'cardanopress'), $subject, ucfirst($network));
+        }
+
+        /* translators: 1: API Key name, 2: the Network it was saved for */
+        return sprintf(__('The %1$s for %2$s could not be checked.', 'cardanopress'), $subject, ucfirst($network));
+    }
 
     /**
      * @param mixed $newValue

@@ -34,7 +34,7 @@ class Sanitization extends AbstractSanitizer
     {
         $value = sanitize_key($value);
 
-        // Wallets report only mainnet or testnet; which testnet is queried follows the site's testnet project ID.
+        // Wallets report only mainnet or testnet; which testnet is queried follows the site's chain settings.
         if (! in_array($value, ['mainnet', 'testnet'], true)) {
             return '';
         }

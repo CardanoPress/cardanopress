@@ -29,7 +29,7 @@ class Shortcode extends AbstractShortcode
         'allTransactions',
     ];
 
-    // Safe to show publicly; secrets (blockfrost_*, recaptcha_*) are excluded, and so is
+    // Safe to show publicly; secrets (blockfrost_*, demeter_*, recaptcha_*) are excluded, and so is
     // payment_address while reCAPTCHA is on (see publicOptions)
     private const PUBLIC_OPTIONS = [
         'delegation_pool_id',

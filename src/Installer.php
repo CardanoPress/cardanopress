@@ -10,6 +10,7 @@ namespace PBWebDev\CardanoPress;
 use CardanoPress\Foundation\AbstractInstaller;
 use CardanoPress\Traits\HasSettingsLink;
 use CardanoPress\Traits\Noticeable;
+use PBWebDev\CardanoPress\Actions\AdminAction;
 
 /** @property Application $application */
 class Installer extends AbstractInstaller
@@ -20,6 +21,12 @@ class Installer extends AbstractInstaller
     protected Compatibility $compatibility;
 
     public const DATA_PREFIX = 'cardanopress_';
+    /** The day each Blockfrost Network closes. */
+    private const BLOCKFROST_CLOSING = [
+        'preview' => '2026-12-15',
+        'preprod' => '2026-12-30',
+        'mainnet' => '2027-01-31',
+    ];
 
     protected function initialize(): void
     {
@@ -47,6 +54,7 @@ class Installer extends AbstractInstaller
         add_action('admin_notices', [$this, 'noticeApplicationNotReady']);
         add_action('admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('network_admin_notices', [$this, 'noticeBlockfrostShutdown']);
+        add_action('admin_notices', [$this, 'noticeApiKeyWarnings']);
         add_action('admin_notices', [$this, 'noticePluginReview']);
         add_action('admin_notices', [$this, 'noticePossibleIssues']);
         add_action('admin_notices', [$this, 'noticeMemberPages']);
@@ -80,7 +88,7 @@ class Installer extends AbstractInstaller
                 <?php echo wp_kses(
                     sprintf(
                         /* translators: %s: plugin name */
-                        __('%s requires Blockfrost API Token.', 'cardanopress'),
+                        __('%s needs an API Key from its Chain Provider.', 'cardanopress'),
                         '<strong>' . $this->application->getData('Name') . '</strong>',
                     ),
                     'strong'
@@ -96,75 +104,57 @@ class Installer extends AbstractInstaller
         <?php
     }
 
-    /**
-     * Must stay readable until the PHP update is done, so it can only be dismissed once the site runs 8.2+.
-     */
     public function noticeBlockfrostShutdown(): void
     {
-        if (! current_user_can(is_network_admin() ? 'manage_network_plugins' : 'activate_plugins')) {
+        if (
+            'blockfrost' !== ChainSettings::current()->provider() ||
+            ! current_user_can(is_network_admin() ? 'manage_network_plugins' : 'activate_plugins') ||
+            ! $this->shouldNotice('blockfrost')
+        ) {
             return;
         }
 
-        $phpVersion = $this->phpVersion();
-        $requiredPhp = '8.2';
-        $dismissible = version_compare($phpVersion, $requiredPhp, '>=');
-
-        if ($dismissible && ! $this->shouldNotice('blockfrost')) {
-            return;
-        }
+        $today = $this->today();
+        $closing = array_filter(
+            self::BLOCKFROST_CLOSING,
+            static fn (string $date): bool => $date >= $today
+        );
+        $name = '<strong>' . $this->application->getData('Name') . '</strong>';
 
         ?>
         <div
-            class="notice notice-warning<?php echo $dismissible ? ' is-dismissible' : ''; ?> cardanopress-notice"
+            class="notice notice-warning is-dismissible cardanopress-notice"
             id="<?php echo esc_attr($this->noticeId('blockfrost')); ?>"
         >
             <p>
                 <?php echo wp_kses(
                     sprintf(
-                        /* translators: %s: plugin name */
-                        __('%s: Blockfrost is shutting down.', 'cardanopress'),
-                        '<strong>' . $this->application->getData('Name') . '</strong>',
+                        [] === $closing
+                            /* translators: %s: plugin name */
+                            ? __('%s: Blockfrost has shut down.', 'cardanopress')
+                            /* translators: %s: plugin name */
+                            : __('%s: Blockfrost is shutting down.', 'cardanopress'),
+                        $name,
                     ),
                     'strong'
                 ); ?>
-                <?php echo esc_html__(
-                    'Its Preview network closes on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.', // phpcs:ignore Generic.Files.LineLength.TooLong
-                    'cardanopress'
-                ); ?>
-            </p>
-            <p>
-                <?php echo esc_html(
-                    sprintf(
-                        /* translators: 1: required PHP version, 2: current PHP version */
-                        __('CardanoPress 2.0 moves chain data to Demeter and requires PHP %1$s or higher. This site runs PHP %2$s.', 'cardanopress'), // phpcs:ignore Generic.Files.LineLength.TooLong
-                        $requiredPhp,
-                        $phpVersion,
-                    )
-                ); ?>
-            </p>
-            <?php if (! $dismissible) : ?>
-            <p>
-                <?php echo wp_kses(
-                    sprintf(
-                        /* translators: %s: site health info link */
-                        __('Please update PHP in your %s before updating to CardanoPress 2.0.', 'cardanopress'),
+                <?php foreach ($closing as $network => $date) : ?>
+                    <?php echo esc_html(
                         sprintf(
-                            '<a href="%s" target="_blank">%s</a>',
-                            admin_url('site-health.php?tab=debug'),
-                            __('server setup', 'cardanopress'),
-                        ),
-                    ),
-                    [
-                        'a' => [
-                            'href' => [],
-                            'target' => [],
-                        ],
-                    ]
-                ); ?>
+                            /* translators: 1: Network name, 2: date */
+                            __('Its %1$s Network closes on %2$s.', 'cardanopress'),
+                            ucfirst($network),
+                            mysql2date(get_option('date_format'), $date),
+                        )
+                    ); ?>
+                <?php endforeach; ?>
+            </p>
+            <p>
                 <?php echo wp_kses(
                     sprintf(
-                        '<a href="https://wordpress.org/support/update-php/" target="_blank">%s</a>',
-                        __('Need help?', 'cardanopress'),
+                        /* translators: %s: settings link */
+                        __('Add a Demeter API Key and choose Demeter as the Chain Provider in the %s.', 'cardanopress'),
+                        $this->getSettingsLink(__('settings', 'cardanopress')),
                     ),
                     [
                         'a' => [
@@ -174,14 +164,43 @@ class Installer extends AbstractInstaller
                     ]
                 ); ?>
             </p>
-            <?php endif; ?>
         </div>
         <?php
     }
 
-    protected function phpVersion(): string
+    /** The site's date, as Y-m-d. */
+    protected function today(): string
     {
-        return PHP_VERSION;
+        return (string) wp_date('Y-m-d');
+    }
+
+    /**
+     * The API Key warnings of the current user's last save, shown once where an admin lands after it.
+     */
+    public function noticeApiKeyWarnings(): void
+    {
+        $screen = get_current_screen();
+
+        if (null === $screen || ! in_array($screen->id, ['dashboard', 'toplevel_page_' . Admin::OPTION_KEY], true)) {
+            return;
+        }
+
+        $transient = AdminAction::KEY_WARNINGS_PREFIX . get_current_user_id();
+        $warnings = get_transient($transient);
+
+        if (! is_array($warnings) || [] === $warnings) {
+            return;
+        }
+
+        delete_transient($transient);
+
+        ?>
+        <div class="notice notice-warning is-dismissible">
+            <?php foreach ($warnings as $warning) : ?>
+                <p><?php echo esc_html($warning); ?></p>
+            <?php endforeach; ?>
+        </div>
+        <?php
     }
 
     public function noticePluginReview(): void
