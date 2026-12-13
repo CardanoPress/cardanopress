@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.2.99
-Stable tag: 1.36.8
+Stable tag: 1.36.9
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,10 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 1.36.9 =
+- Only administrators can force cached pool and chain data to refresh
+- Update the bundled CardanoPress framework to 2.19.5
 
 = 1.36.8 =
 - Fix activation not creating the member pages, and offer to create them on sites first activated on 1.29.0 or later
