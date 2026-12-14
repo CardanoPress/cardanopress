@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "48e66e14e84543211aab31f0d3faa1be",
+    "content-hash": "c6e6cbf3dbf36ed179e03d74c77e4c57",
     "packages": [
         {
             "name": "2tvenom/cborencode",

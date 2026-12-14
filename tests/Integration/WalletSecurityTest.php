@@ -365,6 +365,47 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $this->assertTrue($this->log->hasErrorThatContains('Could not hash the password'));
     }
 
+    /** @return array<string, array{string}> */
+    public function for_simple_value_signature(): array
+    {
+        return [
+            'simple value 0' => ['e0'],
+            'half float' => ['f9'],
+            'array holding simple value 0' => ['84e0'],
+        ];
+    }
+
+    /**
+     * @dataProvider for_simple_value_signature
+     */
+    public function test_signature_with_a_simple_value_is_refused_without_a_php_error(string $lead): void
+    {
+        [$token, $message] = $this->challenge();
+        $post = $this->loginPost($this->account(), $token);
+        $post['data_signature'] = (string) json_encode([
+            'signature' => $lead . bin2hex($message) . str_repeat('00', 66),
+            'key' => str_repeat('a4', 42),
+        ]);
+        $errors = [];
+
+        // StakeProof::verify() catches Throwable, so an error converted by PHPUnit would go unseen.
+        set_error_handler(static function (int $level, string $error, string $file, int $line) use (&$errors): bool {
+            $errors[] = sprintf('%s at %s:%d', $error, basename($file), $line);
+
+            return true;
+        }, E_DEPRECATED | E_WARNING);
+
+        try {
+            $response = $this->call($this->wallet(), 'initializeUserAccount', $post);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertFalse($response['success']);
+        $this->assertSame(Messager::getAjaxMessage('incorrectSignature'), $response['data']);
+        $this->assertSame([], $errors);
+    }
+
     /** @param array<int, array{int, array<mixed>|null}> $responses */
     private function blockfrost(array $responses): Blockfrost
     {

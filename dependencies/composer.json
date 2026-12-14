@@ -51,7 +51,8 @@
     "composer-exit-on-patch-failure": true,
     "patches": {
       "2tvenom/cborencode": {
-        "Stop decoding at the end of the input": "patches/cborencode-stop-at-end-of-input.patch"
+        "Stop decoding at the end of the input": "patches/cborencode-stop-at-end-of-input.patch",
+        "Decode a simple value with no float to read as null": "patches/cborencode-no-float-format.patch"
       }
     }
   },
