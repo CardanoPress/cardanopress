@@ -1,15 +1,15 @@
 {
-  "new_version": "1.36.9",
+  "new_version": "2.0.0",
   "homepage": "https://wordpress.org/plugins/cardanopress/",
   "download_link": "https://downloads.wordpress.org/plugin/cardanopress.zip",
-  "last_updated": "2026-12-13",
+  "last_updated": "2026-12-14",
   "author": "Gene Alyson Fortunado Torcende",
   "author_profile": "https://cardanopress.io",
   "requires": "5.9.0",
   "tested": "7.2.99",
-  "requires_php": "7.4",
-  "upgrade_notice": "Blockfrost is shutting down: NFT images move to a new IPFS gateway, and an admin notice shows the dates and what CardanoPress 2.0 needs. Please update.",
+  "requires_php": "8.2",
+  "upgrade_notice": "Requires PHP 8.2 or higher; update PHP first. Choose Blockfrost or Demeter as the Chain Provider, and add a Demeter API Key for each Network you use. Blockfrost closes Preview on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.",
   "sections": {
-    "description": "<p>CardanoPress does the heavy lifting and integration to the Cardano blockchain using the Blockfrost API, allowing you to interact with the blockchain via your favourite Web3 wallet.</p>"
+    "description": "<p>CardanoPress does the heavy lifting and integration to the Cardano blockchain through a Chain Provider, Demeter or Blockfrost, allowing you to interact with the blockchain via your favourite Web3 wallet.</p>"
   }
 }

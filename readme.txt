@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.2.99
-Stable tag: 1.36.9
+Stable tag: 2.0.0
 Requires PHP: 8.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,18 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 2.0.0 =
+- Choose Blockfrost or Demeter as the Chain Provider, with a Demeter API Key for each Network (Mainnet, Preprod, Preview); sites with a Blockfrost Project ID keep using Blockfrost
+- Require PHP 8.2 or higher; on older PHP, CardanoPress stays inactive and shows an admin notice
+- Warn after a settings save when an API Key belongs to another Network, is rejected, or cannot be reached
+- Show the Blockfrost shutdown notice only on sites that use Blockfrost, with the dates still to come, and let admins always dismiss it
+- Count a stake pool's live delegators as a whole number from either Chain Provider, and look up an asset without registry metadata again after an hour instead of 12
+- Fix testnet wallets showing assets and balances cached from the previous Network after the testnet Network changes
+- Fix testnet Cardanoscan links going to the retired testnet explorer; they now open the Preview or Preprod explorer
+- Fix PHP warnings, and wallets getting empty values to build transactions with, when the Chain Provider returns incomplete protocol parameters
+- Fix a PHP deprecation and warnings on wallet sign-in when the signature holds a CBOR simple value
+- Update the bundled CardanoPress framework to 3.0.0
 
 = 1.36.9 =
 - Only administrators can force cached pool and chain data to refresh
@@ -438,7 +450,7 @@ First stable release (exact same version as 0.40.1)
 Please ensure that you back up your website before upgrading or modifying any of the code.
 
 = 2.0.0 =
-CardanoPress 2.0 moves chain data from Blockfrost, which is shutting down, to Demeter, and requires PHP 8.2 or higher. Update PHP before updating to 2.0.
+Requires PHP 8.2 or higher; update PHP first. Choose Blockfrost or Demeter as the Chain Provider, and add a Demeter API Key for each Network you use. Blockfrost closes Preview on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.
 
 = 1.36.5 =
 Blockfrost is shutting down. NFT images move to a new IPFS gateway, and an admin notice shows the shutdown dates and what CardanoPress 2.0 needs.
