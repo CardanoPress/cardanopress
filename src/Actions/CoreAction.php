@@ -39,6 +39,21 @@ class CoreAction implements HookInterface
         add_action('init', [$this, 'scheduleRecheck']);
         add_action(self::RECHECK_HOOK, [$this, 'recheckConnectedUsers']);
         add_action('deactivate_' . plugin_basename($this->application->getPluginFile()), [$this, 'unscheduleRecheck']);
+        add_filter('cardanopress_testnet_network', [$this, 'testnetNetwork']);
+    }
+
+    /**
+     * Tells the framework which Network the wallets' testnet side reads, so its Cardanoscan links open the
+     * matching explorer. With none resolved, the framework keeps its own default.
+     *
+     * @param mixed $network
+     * @return mixed
+     */
+    public function testnetNetwork($network)
+    {
+        $resolved = ChainSettings::current()->network('testnet');
+
+        return '' === $resolved ? $network : $resolved;
     }
 
     public static function challengeMessage(string $token): string
