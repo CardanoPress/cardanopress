@@ -11,6 +11,7 @@ use CardanoPress\Dependencies\GuzzleHttp\Handler\MockHandler;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
+use CardanoPress\Dependencies\Monolog\Handler\TestHandler;
 use CardanoPress\Dependencies\Monolog\Logger;
 use Tests\LoadDependencies;
 use PBWebDev\CardanoPress\Blockfrost;
@@ -143,6 +144,130 @@ class BlockfrostTest extends TestCase
         $response = $this->blockfrost->protocolParameters();
 
         $this->assertSame($expected, $response);
+    }
+
+    /** @return array<string, mixed> */
+    protected function epochParametersBody(): array
+    {
+        return [
+            'min_fee_a' => 44,
+            'min_fee_b' => 155381,
+            'min_utxo' => '4310',
+            'pool_deposit' => '500000000',
+            'key_deposit' => '2000000',
+            'max_val_size' => '5000',
+            'max_tx_size' => 16384,
+            'coins_per_utxo_size' => '4310',
+            'price_mem' => 0.0577,
+            'price_step' => 0.0000721,
+            'collateral_percent' => 150,
+            'max_collateral_inputs' => 3,
+        ];
+    }
+
+    /** Blockfrost marks min_utxo deprecated and the script and collateral fields nullable; the wallet reads none of them. */
+    public function test_protocol_parameters_without_the_fields_the_wallet_does_not_read(): void
+    {
+        $body = $this->epochParametersBody();
+        unset($body['min_utxo']);
+        $body['price_mem'] = null;
+        $body['price_step'] = null;
+        $body['collateral_percent'] = null;
+        $body['max_collateral_inputs'] = null;
+
+        $this->mockResponses([
+            $this->createResponse(200, ['epoch' => 425, 'slot' => 412162133]),
+            $this->createResponse(200, $body),
+        ]);
+
+        $expected = [
+            'minFeeA' => 44,
+            'minFeeB' => 155381,
+            'minUtxo' => null,
+            'poolDeposit' => '500000000',
+            'keyDeposit' => '2000000',
+            'maxValSize' => '5000',
+            'maxTxSize' => 16384,
+            'coinsPerUtxoSize' => '4310',
+            'priceMem' => null,
+            'priceStep' => null,
+            'collateralPercentage' => null,
+            'maxCollateralInputs' => null,
+            'slot' => 412162133,
+        ];
+
+        $this->assertSame($expected, $this->blockfrost->protocolParameters());
+    }
+
+    /** @return array<string, array{array<string, mixed>, array<string, mixed>}> */
+    public function for_protocol_parameters_the_wallet_needs(): array
+    {
+        $block = ['epoch' => 425, 'slot' => 412162133];
+        $cases = [
+            'block without slot' => [['epoch' => 425], []],
+            'block with null slot' => [['epoch' => 425, 'slot' => null], []],
+        ];
+
+        $fields = [
+            'min_fee_a',
+            'min_fee_b',
+            'pool_deposit',
+            'key_deposit',
+            'max_val_size',
+            'max_tx_size',
+            'coins_per_utxo_size',
+        ];
+
+        foreach ($fields as $field) {
+            $cases[$field . ' missing'] = [$block, [$field => 'unset']];
+            $cases[$field . ' null'] = [$block, [$field => null]];
+        }
+
+        return $cases;
+    }
+
+    /**
+     * A field the wallet builds the transaction from has no safe default, so a response without it fails.
+     *
+     * @dataProvider for_protocol_parameters_the_wallet_needs
+     * @param array<string, mixed> $block
+     * @param array<string, mixed> $changes
+     */
+    public function test_protocol_parameters_without_a_field_the_wallet_needs(array $block, array $changes): void
+    {
+        $body = $this->epochParametersBody();
+
+        foreach ($changes as $field => $value) {
+            if ('unset' === $value) {
+                unset($body[$field]);
+            } else {
+                $body[$field] = $value;
+            }
+        }
+
+        $this->mockResponses([
+            $this->createResponse(200, $block),
+            $this->createResponse(200, $body),
+        ]);
+
+        $this->assertSame([], $this->blockfrost->protocolParameters());
+    }
+
+    public function test_incomplete_protocol_parameters_are_logged_once(): void
+    {
+        $log = new TestHandler();
+        $this->blockfrost = new Blockfrost('testnet', new Logger('blockfrost', [$log]));
+        $body = $this->epochParametersBody();
+        unset($body['coins_per_utxo_size']);
+
+        $this->mockResponses([
+            $this->createResponse(200, ['epoch' => 425, 'slot' => 412162133]),
+            $this->createResponse(200, $body),
+        ]);
+
+        $this->assertSame([], $this->blockfrost->protocolParameters());
+        $this->assertCount(1, $log->getRecords());
+        $this->assertTrue($log->hasInfoThatContains('Incomplete protocol parameters'));
     }
 
     public function test_pool_info_keeps_stake_amounts_as_strings(): void
