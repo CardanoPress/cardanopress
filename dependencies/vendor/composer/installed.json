@@ -126,12 +126,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/CardanoPress/framework.git",
-                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd"
+                "reference": "0d2003db42129e5e9885f948f3c365a55854b44e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/d1959d2df778e481eb37d3f3466569361fb095dd",
-                "reference": "d1959d2df778e481eb37d3f3466569361fb095dd",
+                "url": "https://api.github.com/repos/CardanoPress/framework/zipball/0d2003db42129e5e9885f948f3c365a55854b44e",
+                "reference": "0d2003db42129e5e9885f948f3c365a55854b44e",
                 "shasum": ""
             },
             "require": {
@@ -143,7 +143,7 @@
                 "coenjacobs/mozart": "^0.7.1",
                 "themeplate/tester": "^2.7"
             },
-            "time": "2026-12-13T09:45:11+00:00",
+            "time": "2026-12-14T03:05:19+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {

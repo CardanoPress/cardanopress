@@ -3,7 +3,7 @@
         'name' => '__root__',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '5f4763430f029fc162c643f6ea8f97b674e9491f',
+        'reference' => null,
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -22,7 +22,7 @@
         '__root__' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '5f4763430f029fc162c643f6ea8f97b674e9491f',
+            'reference' => null,
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -40,7 +40,7 @@
         'cardanopress/framework' => array(
             'pretty_version' => 'dev-feat/demeter-provider',
             'version' => 'dev-feat/demeter-provider',
-            'reference' => 'd1959d2df778e481eb37d3f3466569361fb095dd',
+            'reference' => '0d2003db42129e5e9885f948f3c365a55854b44e',
             'type' => 'library',
             'install_path' => __DIR__ . '/../cardanopress/framework',
             'aliases' => array(),

@@ -22,12 +22,17 @@ class WalletHelper
     {
         $base = [
             'mainnet' => 'https://cardanoscan.io/',
-            'testnet' => 'https://testnet.cardanoscan.io/',
             'preprod' => 'https://preprod.cardanoscan.io/',
             'preview' => 'https://preview.cardanoscan.io/',
         ];
 
         $network = strtolower($network);
+
+        if ('testnet' === $network) {
+            // The site's Testnet Network; preprod is where Cardanoscan sends its retired testnet explorer.
+            $testnet = apply_filters('cardanopress_testnet_network', 'preprod');
+            $network = 'preview' === $testnet ? 'preview' : 'preprod';
+        }
 
         if (! in_array($network, array_keys($base), true)) {
             $network = 'mainnet';
