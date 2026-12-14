@@ -1,0 +1,15 @@
+--- a/src/CBOR/CBOREncoder.php
++++ b/src/CBOR/CBOREncoder.php
+@@ -233,6 +233,12 @@
+         {
+             return $simple_association[$length_capacity];
+         }
++
++        //no float to read (simple values, half floats, reserved): decode as null without a pack format
++        if(!array_key_exists($length_capacity, self::$float_pack_type)){
++            return null;
++        }
++
+         $typed_float = unpack(self::$float_pack_type[$length_capacity], strrev(substr($byte_string, 1, self::$byte_length[$length_capacity])));
+         return array_shift($typed_float);
+     }

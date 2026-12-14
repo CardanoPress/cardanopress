@@ -7,8 +7,10 @@ parameters:
       - vendor
       - class-tgm-plugin-activation.php
       - tests/bundled-dependencies.php
+      - tests/smoke74.php
   scanFiles:
     - cardanopress.php
+    - bootstrap.php
     - class-tgm-plugin-activation.php
     - .cache/wp-tests-config.php
   scanDirectories:

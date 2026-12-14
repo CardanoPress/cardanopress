@@ -36,31 +36,31 @@ use CardanoPress\Foundation\AbstractBlockfrost;
  *     epoch: int,
  *     min_fee_a: int,
  *     min_fee_b: int,
- *     min_utxo: string,
+ *     min_utxo?: string,
  *     pool_deposit: string,
  *     key_deposit: string,
- *     max_val_size: int,
+ *     max_val_size: int|null,
  *     max_tx_size: int,
- *     coins_per_utxo_size: string,
- *     price_mem: int,
- *     price_step: int,
- *     collateral_percent: int,
- *     max_collateral_inputs: int,
+ *     coins_per_utxo_size: string|null,
+ *     price_mem: int|null,
+ *     price_step: int|null,
+ *     collateral_percent: int|null,
+ *     max_collateral_inputs: int|null,
  * }
  *
  * @phpstan-type ProtocolParameters array{
  *     minFeeA: int,
  *     minFeeB: int,
- *     minUtxo: string,
+ *     minUtxo: string|null,
  *     poolDeposit: string,
  *     keyDeposit: string,
  *     maxValSize: int,
  *     maxTxSize: int,
  *     coinsPerUtxoSize: string,
- *     priceMem: int,
- *     priceStep: int,
- *     collateralPercentage: int,
- *     maxCollateralInputs: int,
+ *     priceMem: int|null,
+ *     priceStep: int|null,
+ *     collateralPercentage: int|null,
+ *     maxCollateralInputs: int|null,
  *     slot: int,
  * }
  *
@@ -153,8 +153,8 @@ use CardanoPress\Foundation\AbstractBlockfrost;
  *     asset_name: string,
  *     fingerprint: string,
  *     quantity: string,
- *     onchain_metadata: array<string, mixed>,
- *     metadata: AssetMetadata,
+ *     onchain_metadata: array<string, mixed>|null,
+ *     metadata: AssetMetadata|null,
  * }
  */
 class Blockfrost extends AbstractBlockfrost
@@ -163,6 +163,24 @@ class Blockfrost extends AbstractBlockfrost
         'mainnet' => '',
         'testnet' => '',
     );
+
+    /**
+     * Queries the site's Chain Provider. A network that is not ready gets a client that answers every
+     * request itself, so nothing is sent; the framework's constructor would pick the host from the API
+     * Key's prefix, which a Demeter key does not have.
+     *
+     * @param string $queryNetwork The wallet's network: mainnet or testnet, or a saved preprod or preview.
+     */
+    public function __construct(string $queryNetwork, ?LoggerInterface $logger = null)
+    {
+        $this->client = ChainSettings::current()->client($queryNetwork);
+
+        if (null !== $logger) {
+            $this->setLogger($logger);
+        }
+
+        $this->initialize();
+    }
 
     protected function initialize(): void
     {
@@ -180,20 +198,41 @@ class Blockfrost extends AbstractBlockfrost
         $this->logger = $logger;
     }
 
+    /**
+     * Overrides the saved Blockfrost Project IDs for this request, on a site whose Chain Provider is
+     * Blockfrost; on a Demeter site it changes nothing. Empty values keep the saved ones.
+     *
+     * @deprecated 2.0.0 The settings hold the API Keys; ChainSettings reads them.
+     */
     public static function useProjectIds(string $mainnet, string $testnet): void
     {
         self::$projectIds['mainnet'] = $mainnet;
         self::$projectIds['testnet'] = $testnet;
     }
 
+    /**
+     * The Project IDs useProjectIds() set for this request.
+     *
+     * @internal
+     * @return array<string, string>
+     */
+    public static function projectIdOverrides(): array
+    {
+        return self::$projectIds;
+    }
+
+    /**
+     * The API Key the site's Chain Provider gets for a wallet network, or empty when it is not ready.
+     * The name dates from Blockfrost, which calls its API Keys Project IDs.
+     */
     public static function getProjectId(string $network): string
     {
-        return self::$projectIds[$network] ?? '';
+        return ChainSettings::current()->apiKey($network);
     }
 
     public static function isReady(string $network): bool
     {
-        return '' !== self::getProjectId($network);
+        return ChainSettings::current()->isReady($network);
     }
 
     public function setClient(BlockfrostClient $client): void
@@ -233,29 +272,44 @@ class Blockfrost extends AbstractBlockfrost
     {
         $block = $this->blocksLatest();
 
-        if (empty($block)) {
+        if (! isset($block['epoch'], $block['slot'])) {
             return [];
         }
 
         $parameters = $this->epochParameters((string) $block['epoch']);
 
-        if (empty($parameters)) {
+        // The wallet builds transactions from these, so none of them has a safe default.
+        if (
+            ! isset(
+                $parameters['min_fee_a'],
+                $parameters['min_fee_b'],
+                $parameters['pool_deposit'],
+                $parameters['key_deposit'],
+                $parameters['max_val_size'],
+                $parameters['max_tx_size'],
+                $parameters['coins_per_utxo_size']
+            )
+        ) {
+            if ([] !== $parameters) {
+                $this->log('Incomplete protocol parameters: ' . print_r($parameters, true));
+            }
+
             return [];
         }
 
         return [
             'minFeeA' => $parameters['min_fee_a'],
             'minFeeB' => $parameters['min_fee_b'],
-            'minUtxo' => $parameters['min_utxo'],
+            'minUtxo' => $parameters['min_utxo'] ?? null,
             'poolDeposit' => $parameters['pool_deposit'],
             'keyDeposit' => $parameters['key_deposit'],
             'maxValSize' => $parameters['max_val_size'],
             'maxTxSize' => $parameters['max_tx_size'],
             'coinsPerUtxoSize' => $parameters['coins_per_utxo_size'],
-            'priceMem' => $parameters['price_mem'],
-            'priceStep' => $parameters['price_step'],
-            'collateralPercentage' => $parameters['collateral_percent'],
-            'maxCollateralInputs' => $parameters['max_collateral_inputs'],
+            'priceMem' => $parameters['price_mem'] ?? null,
+            'priceStep' => $parameters['price_step'] ?? null,
+            'collateralPercentage' => $parameters['collateral_percent'] ?? null,
+            'maxCollateralInputs' => $parameters['max_collateral_inputs'] ?? null,
             'slot' => $block['slot'],
         ];
     }
@@ -297,7 +351,16 @@ class Blockfrost extends AbstractBlockfrost
     {
         $response = $this->request('pools/' . rawurlencode($id));
 
-        return 200 === $response['status_code'] ? $response['data'] : [];
+        if (200 !== $response['status_code']) {
+            return [];
+        }
+
+        // Demeter sends the count as a float.
+        if (isset($response['data']['live_delegators'])) {
+            $response['data']['live_delegators'] = (int) $response['data']['live_delegators'];
+        }
+
+        return $response['data'];
     }
 
     /** @return PoolDetails|array{} */

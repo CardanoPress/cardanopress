@@ -19,12 +19,12 @@ use CardanoPress\Dependencies\Monolog\Logger;
 use PBWebDev\CardanoPress\Actions\CoreAction;
 use PBWebDev\CardanoPress\Actions\Messager;
 use PBWebDev\CardanoPress\Actions\WalletAction;
+use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Blockfrost;
 use PBWebDev\CardanoPress\Profile;
 use ReflectionProperty;
 use Tests\LoadDependencies;
-use Tests\MakesAccessible;
 use WP_Ajax_UnitTestCase;
 use WP_User;
 use WPAjaxDieContinueException;
@@ -33,7 +33,6 @@ use WPAjaxDieStopException;
 class WalletSecurityTest extends WP_Ajax_UnitTestCase
 {
     use LoadDependencies;
-    use MakesAccessible;
 
     /** @var array<string, mixed> */
     private array $options = [];
@@ -84,7 +83,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $application->method('isReady')->willReturn(true);
         $application->method('userProfile')->willReturnCallback(fn () => $test->profile);
 
-        $this->accessible(new ReflectionProperty(Application::class, 'instance'))->setValue(null, $application);
+        (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $application);
     }
 
     /**
@@ -346,7 +345,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     public function test_new_wallet_login_is_refused_when_the_password_cannot_be_hashed(): void
     {
-        // On PHP 7.4, wp_hash_password() returns null for a filtered algorithm that password_hash() rejects.
+        // wp_hash_password() hands back whatever a plugin's own $wp_hasher returns.
         $GLOBALS['wp_hasher'] = new class {
             /** @return null */
             public function HashPassword(string $password)
@@ -366,17 +365,61 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $this->assertTrue($this->log->hasErrorThatContains('Could not hash the password'));
     }
 
+    /** @return array<string, array{string}> */
+    public function for_simple_value_signature(): array
+    {
+        return [
+            'simple value 0' => ['e0'],
+            'half float' => ['f9'],
+            'array holding simple value 0' => ['84e0'],
+        ];
+    }
+
+    /**
+     * @dataProvider for_simple_value_signature
+     */
+    public function test_signature_with_a_simple_value_is_refused_without_a_php_error(string $lead): void
+    {
+        [$token, $message] = $this->challenge();
+        $post = $this->loginPost($this->account(), $token);
+        $post['data_signature'] = (string) json_encode([
+            'signature' => $lead . bin2hex($message) . str_repeat('00', 66),
+            'key' => str_repeat('a4', 42),
+        ]);
+        $errors = [];
+
+        // StakeProof::verify() catches Throwable, so an error converted by PHPUnit would go unseen.
+        set_error_handler(static function (int $level, string $error, string $file, int $line) use (&$errors): bool {
+            $errors[] = sprintf('%s at %s:%d', $error, basename($file), $line);
+
+            return true;
+        }, E_DEPRECATED | E_WARNING);
+
+        try {
+            $response = $this->call($this->wallet(), 'initializeUserAccount', $post);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertFalse($response['success']);
+        $this->assertSame(Messager::getAjaxMessage('incorrectSignature'), $response['data']);
+        $this->assertSame([], $errors);
+    }
+
     /** @param array<int, array{int, array<mixed>|null}> $responses */
     private function blockfrost(array $responses): Blockfrost
     {
-        $queue = array_map(
-            fn (array $item) => new Response($item[0], [], (string) json_encode($item[1])),
-            $responses
-        );
+        $queue = array_map([$this, 'response'], $responses);
         $blockfrost = new Blockfrost('mainnet', new Logger('test', [new NullHandler()]));
         $blockfrost->setClient(new BlockfrostClient('tester', HandlerStack::create(new MockHandler($queue))));
 
         return $blockfrost;
+    }
+
+    /** @param array{int, array<mixed>|null} $item */
+    private function response(array $item): Response
+    {
+        return new Response($item[0], [], (string) json_encode($item[1]));
     }
 
     private function connectedUser(string $network, string ...$roles): Profile
@@ -399,6 +442,113 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     private function roles(Profile $profile): array
     {
         return $this->userData($profile->getData('ID'))->roles;
+    }
+
+    /** @return array<string, array{array<string, mixed>|null, int}> */
+    public function for_asset_metadata(): array
+    {
+        $metadata = [
+            'name' => 'Test',
+            'description' => '',
+            'ticker' => 'TST',
+            'url' => '',
+            'logo' => '',
+            'decimals' => 0,
+        ];
+
+        return [
+            'registry metadata' => [$metadata, 12 * 3600],
+            'no registry metadata' => [null, 3600],
+        ];
+    }
+
+    /**
+     * Registry metadata missing now can still arrive, so that answer is kept only an hour.
+     *
+     * @dataProvider for_asset_metadata
+     * @param array<string, mixed>|null $metadata
+     */
+    public function test_asset_details_are_cached_shorter_without_registry_metadata(?array $metadata, int $ttl): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('mainnet');
+        $asset = [
+            'asset' => $unit,
+            'policy_id' => $policyId,
+            'asset_name' => '74657374',
+            'fingerprint' => 'asset1test',
+            'quantity' => '1',
+            'onchain_metadata' => null,
+            'metadata' => $metadata,
+        ];
+        $blockfrost = $this->blockfrost([[200, [['unit' => $unit, 'quantity' => '1']]], [200, $asset]]);
+
+        (new CoreAction())->checkWalletAssets('stake1test', $profile, $blockfrost);
+
+        $key = CoreAction::ASSET_CACHE_PREFIX . md5('mainnet|' . $unit);
+        $this->assertSame($asset, get_transient($key));
+        $this->assertEqualsWithDelta(time() + $ttl, (int) get_option('_transient_timeout_' . $key), 5);
+    }
+
+    /** A site that moves its testnet side to another Network reads that Network's assets at once. */
+    public function test_asset_details_are_cached_per_network(): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('testnet');
+        $holding = [200, [['unit' => $unit, 'quantity' => '1']]];
+        $asset = static fn (string $name) => [
+            'asset' => $unit,
+            'policy_id' => $policyId,
+            'asset_name' => '74657374',
+            'fingerprint' => 'asset1' . $name,
+            'quantity' => '1',
+            'onchain_metadata' => null,
+            'metadata' => null,
+        ];
+        $settings = [
+            'chain_provider' => 'demeter',
+            'chain_testnet' => 'preprod',
+            'demeter_api_key' => ['mainnet' => '', 'preprod' => 'preprodKey', 'preview' => 'previewKey'],
+        ];
+
+        update_option(Admin::OPTION_KEY, $settings);
+        $preprod = $this->blockfrost([$holding, [200, $asset('preprod')]]);
+        (new CoreAction())->checkWalletAssets('stake_test1', $profile, $preprod);
+
+        update_option(Admin::OPTION_KEY, ['chain_testnet' => 'preview'] + $settings);
+        $queue = new MockHandler([$this->response($holding), $this->response([200, $asset('preview')])]);
+        $blockfrost = new Blockfrost('testnet', new Logger('test', [new NullHandler()]));
+        $blockfrost->setClient(new BlockfrostClient('tester', HandlerStack::create($queue)));
+        (new CoreAction())->checkWalletAssets('stake_test1', $profile, $blockfrost);
+
+        $this->assertSame(0, $queue->count(), 'The preview asset was not requested.');
+        $this->assertSame($asset('preview'), get_transient(CoreAction::ASSET_CACHE_PREFIX . md5('preview|' . $unit)));
+        $this->assertSame($asset('preprod'), get_transient(CoreAction::ASSET_CACHE_PREFIX . md5('preprod|' . $unit)));
+    }
+
+    /** A wallet network that reads no Network has nothing to share a cache entry with. */
+    public function test_asset_details_are_not_cached_without_a_network(): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('preview');
+        $asset = ['asset' => $unit, 'policy_id' => $policyId, 'asset_name' => '74657374', 'metadata' => null];
+
+        update_option(Admin::OPTION_KEY, ['chain_provider' => 'demeter', 'chain_testnet' => 'preprod']);
+        (new CoreAction())->checkWalletAssets(
+            'stake_test1',
+            $profile,
+            $this->blockfrost([[200, [['unit' => $unit, 'quantity' => '1']]], [200, $asset]])
+        );
+
+        foreach (['', 'preview', 'preprod', 'testnet'] as $network) {
+            $this->assertFalse(get_transient(CoreAction::ASSET_CACHE_PREFIX . md5($network . '|' . $unit)));
+        }
     }
 
     public function test_asset_roles_are_kept_when_a_blockfrost_call_fails(): void
@@ -501,6 +651,42 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         (new CoreAction())->checkWalletAssets('stake1test', $profile, $this->blockfrost([[200, []]]));
 
         $this->assertNotContains('editor', $this->roles($profile));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public function for_saved_test_network(): array
+    {
+        return [
+            'matching the testnet network' => ['preprod', true],
+            'not matching it' => ['preview', false],
+        ];
+    }
+
+    /**
+     * Wallets connected before 1.36.5 can have preprod or preview saved as their network.
+     *
+     * @dataProvider for_saved_test_network
+     */
+    public function test_a_saved_test_network_checks_the_testnet_pool(string $network, bool $delegated): void
+    {
+        add_filter('cardanopress_allow_testnet_roles', '__return_true');
+        update_option('cardanopress', [
+            'chain_testnet' => 'preprod',
+            'demeter_api_key' => ['preprod' => 'blockfrostPreprodKey', 'preview' => 'blockfrostPreviewKey'],
+        ]);
+        $this->options['ua_additional_role'] = 'contributor';
+        $this->options['delegation_pool_id'] = ['mainnet' => 'pool1main', 'testnet' => 'pool1test'];
+        $profile = $this->connectedUser($network);
+        $history = [['pool_id' => 'pool1test', 'amount' => '5000000', 'active_epoch' => 500]];
+
+        (new CoreAction())->checkDelegationStatus(
+            'stake1test',
+            $network,
+            $profile,
+            $this->blockfrost([[200, []], [200, $history], [200, ['epoch' => 400]]])
+        );
+
+        $this->assertSame($delegated, in_array('contributor', $this->roles($profile), true));
     }
 
     public function test_recheck_moves_a_daily_schedule_to_hourly(): void

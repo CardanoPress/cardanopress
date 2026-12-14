@@ -57,10 +57,7 @@ class Application extends AbstractApplication
 
     public function isReady(): bool
     {
-        $projectIds = $this->option('blockfrost_project_id');
-        $projectIds = array_filter((array)$projectIds);
-
-        return ! empty($projectIds);
+        return ChainSettings::current()->hasAnyReadySide();
     }
 
     public function getTemplates(): TemplatesInterface
@@ -111,15 +108,21 @@ class Application extends AbstractApplication
         return $data;
     }
 
+    /**
+     * The side whose settings the current user sees: mainnet for visitors, otherwise the connected wallet's
+     * side, or empty when that side is not ready, so a testnet wallet never sees the mainnet settings.
+     */
     public function getNetwork(): string
     {
         $network = $this->userProfile()->connectedNetwork();
 
-        if (! $network || ! Blockfrost::isReady($network)) {
-            $network = 'mainnet';
+        if (! $network) {
+            return 'mainnet';
         }
 
-        return $network;
+        $settings = ChainSettings::current();
+
+        return $settings->isReady($network) ? $settings->side($network) : '';
     }
 
     /** @return array<string, string> */

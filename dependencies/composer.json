@@ -1,7 +1,7 @@
 {
   "config": {
     "platform": {
-      "php": "7.4"
+      "php": "8.2"
     },
     "optimize-autoloader": true,
     "sort-packages": true,
@@ -13,12 +13,12 @@
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
-    "php": "^7.4|^8.2",
+    "php": "^8.2",
     "ext-json": "*",
     "ext-fileinfo": "*",
     "ext-ctype": "*",
-    "automattic/jetpack-autoloader": "^6.0",
-    "cardanopress/framework": "^2.19",
+    "automattic/jetpack-autoloader": "6.0.4",
+    "cardanopress/framework": "^3.0",
     "kermage/cardanophp": "^1.1.1"
   },
   "require-dev": {
@@ -45,7 +45,8 @@
     "composer-exit-on-patch-failure": true,
     "patches": {
       "2tvenom/cborencode": {
-        "Stop decoding at the end of the input": "patches/cborencode-stop-at-end-of-input.patch"
+        "Stop decoding at the end of the input": "patches/cborencode-stop-at-end-of-input.patch",
+        "Decode a simple value with no float to read as null": "patches/cborencode-no-float-format.patch"
       }
     }
   },

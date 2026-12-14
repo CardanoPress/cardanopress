@@ -233,6 +233,36 @@ class CollectionTest extends TestCase
         $this->assertSame('', (new Collection([]))->grabHandle());
     }
 
+    /** @return array<string, array{mixed}> */
+    public function for_no_onchain_metadata(): array
+    {
+        return [
+            'empty object' => [[]],
+            'null' => [null],
+        ];
+    }
+
+    /**
+     * Blockfrost answers an asset without on-chain metadata with null, Demeter with {}.
+     *
+     * @dataProvider for_no_onchain_metadata
+     * @param mixed $onchainMetadata
+     */
+    public function test_an_asset_without_onchain_metadata($onchainMetadata): void
+    {
+        $collection = new Collection([
+            'policy_id' => Collection::ADA_HANDLE['mainnet'],
+            'asset_name' => '74657374', // "test"
+            'onchain_metadata' => $onchainMetadata,
+            'metadata' => null,
+        ]);
+        $asset = $collection->filteredAsset(1);
+
+        $this->assertSame('', $collection->grabHandle());
+        $this->assertSame('test', $asset['packed_name']);
+        $this->assertSame('', $asset['parsed_image']);
+    }
+
     public function test_filtered_asset_skips_empty_data(): void
     {
         $this->assertSame([], (new Collection([]))->filteredAsset());

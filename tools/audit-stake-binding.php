@@ -133,10 +133,6 @@ function cp_audit_bech32_to_hex(string $bech): ?array
     $hrp      = substr($bech, 0, $pos);
     $dataPart = substr($bech, $pos + 1);
 
-    if (false === $dataPart) {
-        return null;
-    }
-
     $alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
     $data     = [];
 

@@ -11,6 +11,7 @@ use CardanoPress\Helpers\NumberHelper;
 use CardanoPress\Interfaces\HookInterface;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Blockfrost;
+use PBWebDev\CardanoPress\ChainSettings;
 use PBWebDev\CardanoPress\Collection;
 use PBWebDev\CardanoPress\Manifest;
 use PBWebDev\CardanoPress\Profile;
@@ -38,6 +39,21 @@ class CoreAction implements HookInterface
         add_action('init', [$this, 'scheduleRecheck']);
         add_action(self::RECHECK_HOOK, [$this, 'recheckConnectedUsers']);
         add_action('deactivate_' . plugin_basename($this->application->getPluginFile()), [$this, 'unscheduleRecheck']);
+        add_filter('cardanopress_testnet_network', [$this, 'testnetNetwork']);
+    }
+
+    /**
+     * Tells the framework which Network the wallets' testnet side reads, so its Cardanoscan links open the
+     * matching explorer. With none resolved, the framework keeps its own default.
+     *
+     * @param mixed $network
+     * @return mixed
+     */
+    public function testnetNetwork($network)
+    {
+        $resolved = ChainSettings::current()->network('testnet');
+
+        return '' === $resolved ? $network : $resolved;
     }
 
     public static function challengeMessage(string $token): string
@@ -253,14 +269,18 @@ class CoreAction implements HookInterface
     }
 
     /**
-     * Asset details, cached per network and unit. Null when the request failed.
+     * Asset details, cached per Network and unit, so a site that moves its testnet side to another
+     * Network never reads the old one's answers. Null when the request failed.
      *
+     * @param string $network The wallet's network, as the user profile saved it.
      * @return array<string, mixed>|null
      */
     protected function assetDetails(Blockfrost $blockfrost, string $network, string $unit): ?array
     {
-        $key = self::ASSET_CACHE_PREFIX . md5($network . '|' . $unit);
-        $cached = get_transient($key);
+        $chain = ChainSettings::current()->network($network);
+        // A wallet network that reads no Network has no cache entry of its own.
+        $key = '' === $chain ? '' : self::ASSET_CACHE_PREFIX . md5($chain . '|' . $unit);
+        $cached = '' === $key ? false : get_transient($key);
 
         if (is_array($cached) && ! empty($cached)) {
             return $cached;
@@ -272,8 +292,9 @@ class CoreAction implements HookInterface
             return null;
         }
 
-        if (! empty($data)) {
-            set_transient($key, $data, 12 * HOUR_IN_SECONDS);
+        // Registry metadata missing now can still arrive, so that answer is kept only an hour.
+        if ('' !== $key && ! empty($data)) {
+            set_transient($key, $data, null === ($data['metadata'] ?? null) ? HOUR_IN_SECONDS : 12 * HOUR_IN_SECONDS);
         }
 
         return $data;
@@ -380,6 +401,7 @@ class CoreAction implements HookInterface
         }
 
         $poolIds = (array) $this->application->option('delegation_pool_id');
+        $poolId = $poolIds[ChainSettings::current()->side($queryNetwork)] ?? null;
         $minimum = $this->application->option('ua_required_amount');
         $complete = true;
         $wanted = [];
@@ -394,9 +416,9 @@ class CoreAction implements HookInterface
 
             do_action('cardanopress_account_history', $stakeAddress, $response, $page);
 
-            $wanted = array_filter($response, function ($history) use ($poolIds, $queryNetwork, $minimum) {
+            $wanted = array_filter($response, function ($history) use ($poolId, $minimum) {
                 return (
-                    $history['pool_id'] === ($poolIds[$queryNetwork] ?? null) &&
+                    $history['pool_id'] === $poolId &&
                     NumberHelper::lovelaceToAda((int) $history['amount']) >= $minimum
                 );
             });

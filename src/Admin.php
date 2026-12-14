@@ -40,6 +40,8 @@ class Admin extends AbstractAdmin
 
         add_action('tgmpa_register', [$this, 'recommendPlugins']);
         add_action('init', function () {
+            $this->chainProviderFields();
+            $this->demeterFields();
             $this->blockfrostFields();
             $this->googleRecaptchaFields();
             $this->poolDelegationFields();
@@ -49,18 +51,88 @@ class Admin extends AbstractAdmin
             $this->userAccessFields();
             $this->assetAccessFields();
             $this->managedRoleFields();
-
-            $keys = $this->getOption('blockfrost_project_id');
-
-            Blockfrost::useProjectIds($keys['mainnet'] ?? '', $keys['testnet'] ?? '');
         });
+    }
+
+    /**
+     * Neither select has a default: ThemePlate stores and reads a field's default in place of an empty
+     * value, and an unset Chain Provider is how upgraded sites keep Blockfrost.
+     */
+    private function chainProviderFields(): void
+    {
+        $this->optionFields(__('Chain Provider', 'cardanopress'), [
+            'data_prefix' => 'chain_',
+            'description' => __('Where CardanoPress reads the Cardano blockchain.', 'cardanopress'),
+            'context' => 'side',
+            'fields' => [
+                'provider' => [
+                    'title' => __('Chain Provider', 'cardanopress'),
+                    'description' => __(
+                        'When unset, a site with a Blockfrost Project ID uses Blockfrost, and any other site uses Demeter.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                        'cardanopress'
+                    ),
+                    'type' => 'select',
+                    'options' => [
+                        'blockfrost' => 'Blockfrost',
+                        'demeter' => 'Demeter',
+                    ],
+                    'none' => true,
+                ],
+                'testnet' => [
+                    'title' => __('Testnet Network', 'cardanopress'),
+                    'description' => __('The Network that testnet wallets query.', 'cardanopress'),
+                    'type' => 'select',
+                    'options' => [
+                        'preprod' => 'Preprod',
+                        'preview' => 'Preview',
+                    ],
+                    'none' => true,
+                ],
+            ],
+        ]);
+    }
+
+    private function demeterFields(): void
+    {
+        $this->optionFields(__('Demeter API Keys', 'cardanopress'), [
+            'data_prefix' => 'demeter_',
+            'description' => __(
+                'Used while the Chain Provider is Demeter. Each key reads the Network it was created for.',
+                'cardanopress'
+            ),
+            'context' => 'side',
+            'fields' => [
+                'api_key' => [
+                    'type' => 'group',
+                    'default' => [
+                        'mainnet' => '',
+                        'preprod' => '',
+                        'preview' => '',
+                    ],
+                    'fields' => [
+                        'mainnet' => [
+                            'title' => __('Mainnet', 'cardanopress'),
+                            'type' => 'text',
+                        ],
+                        'preprod' => [
+                            'title' => __('Preprod', 'cardanopress'),
+                            'type' => 'text',
+                        ],
+                        'preview' => [
+                            'title' => __('Preview', 'cardanopress'),
+                            'type' => 'text',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
     }
 
     private function blockfrostFields(): void
     {
         $this->optionFields(__('Blockfrost Project ID', 'cardanopress'), [
             'data_prefix' => 'blockfrost_',
-            'description' => __('This is required to be able to connect to the Cardano blockchain', 'cardanopress'),
+            'description' => __('Used while the Chain Provider is Blockfrost.', 'cardanopress'),
             'context' => 'side',
             'fields' => [
                 'project_id' => [
@@ -73,7 +145,6 @@ class Admin extends AbstractAdmin
                         'mainnet' => [
                             'title' => __('Mainnet', 'cardanopress'),
                             'type' => 'text',
-                            'required' => true,
                         ],
                         'testnet' => [
                             'title' => __('Testnet', 'cardanopress'),

@@ -29,7 +29,7 @@ class Shortcode extends AbstractShortcode
         'allTransactions',
     ];
 
-    // Safe to show publicly; secrets (blockfrost_*, recaptcha_*) are excluded, and so is
+    // Safe to show publicly; secrets (blockfrost_*, demeter_*, recaptcha_*) are excluded, and so is
     // payment_address while reCAPTCHA is on (see publicOptions)
     private const PUBLIC_OPTIONS = [
         'delegation_pool_id',
@@ -79,7 +79,7 @@ class Shortcode extends AbstractShortcode
         $keys = (array) apply_filters('cardanopress_public_options', $defaults);
 
         return array_values(array_filter($keys, static function ($key) {
-            return is_string($key) && 1 !== preg_match('/^(blockfrost|recaptcha)_/i', $key);
+            return is_string($key) && 1 !== preg_match('/^(blockfrost|demeter|recaptcha)_/i', $key);
         }));
     }
 
@@ -309,7 +309,9 @@ class Shortcode extends AbstractShortcode
             return '';
         }
 
-        $cacheKey = 'cardanopress_balance_' . md5($queryNetwork . '|' . $args['address']);
+        // Keyed on the Network, as preprod and preview addresses look alike.
+        $network = ChainSettings::current()->network($queryNetwork);
+        $cacheKey = 'cardanopress_balance_' . md5($network . '|' . $args['address']);
         $value = get_transient($cacheKey);
 
         if (false === $value) {

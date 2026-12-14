@@ -42,12 +42,18 @@ Use `composer install`, never `composer update`, for day-to-day work, so the loc
 
 ### Continuous integration
 
-The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version, each with a MariaDB service container, plus the multisite jobs below. Each job runs `composer install` from the lock and `composer run setup` against that database, then:
+The `Checks` workflow (`.github/workflows/checks.yml`) runs on every pull request to `main`, on every push to `main`, and on demand. It has one job per PHP version, each with a MariaDB service container, plus the multisite jobs below. Each job from PHP 8.2 up runs `composer install` from the lock and `composer run setup` against that database, then:
 
-- `composer run lint` and `composer run analyse` on PHP 7.4 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release.
-- `composer run test` on PHP 7.4, 8.2, 8.3, 8.4, 8.5 and 8.6, every released minor version that `composer.json` allows.
+- `composer run lint` and `composer run analyse` on PHP 8.2 and 8.6 only. Their results come from configuration, not from the PHP that runs them: PHPStan analyses for the `config.platform.php` version in `composer.json`, and PHPCompatibility checks the `testVersion` in `phpcs.xml`. The newest PHP is there to catch the tools themselves breaking on a new release.
+- `composer run test` on PHP 8.2, 8.3, 8.4, 8.5 and 8.6, every released minor version that `composer.json` allows.
 
-Two more jobs, `PHP 7.4 multisite` and `PHP 8.6 multisite`, run `composer run test` as a WordPress network (`WP_MULTISITE: 1`). They skip lint and analyse, which do not depend on it. Those are the oldest and the newest supported PHP versions, the same pair that runs lint and analyse. Keeping a network run in CI stops the capability checks from regressing unseen, for the cost of two more jobs per run.
+Two more jobs, `PHP 8.2 multisite` and `PHP 8.6 multisite`, run `composer run test` as a WordPress network (`WP_MULTISITE: 1`). They skip lint and analyse, which do not depend on it. Those are the oldest and the newest supported PHP versions, the same pair that runs lint and analyse. Keeping a network run in CI stops the capability checks from regressing unseen, for the cost of two more jobs per run.
+
+#### PHP 7.4
+
+The plugin requires PHP 8.2, because the bundled framework does. A PHP 7.4 site can still load its files: an update installed without WordPress's PHP check (a manual upload, a restored copy) runs `cardanopress.php`, and other CardanoPress plugins look up `PBWebDev\CardanoPress\Blockfrost` and `PBWebDev\CardanoPress\Admin` through their own autoloaders before they decide whether the core is ready. So `cardanopress.php` stops below PHP 8.2 with an admin notice and defines nothing else, and the plugin's own code keeps to PHP 7.4 syntax (`testVersion` `7.4-` in `phpcs.xml`), calling the framework's PHP 8.2 code only from method bodies.
+
+The `PHP 7.4` job installs the tools on PHP 8.2, switches to PHP 7.4, checks that it runs on 7.4, and runs only `php tests/smoke74.php`. The script needs neither WordPress nor PHPUnit. It checks that `cardanopress.php` returns early with its notice and leaves `cardanoPress()` undefined, that the classes the other plugins look up load through the plugin-root manifests without any of the framework's `src/Chain/` files, that every class of the plugin loads, and that every PHP file of the plugin parses. Run it locally on PHP 7.4, or through `composer run smoke74` on a newer PHP, where it skips the PHP 7.4-only checks.
 
 The jobs set PHP up with `shivammathur/setup-php`, which uses the development `php.ini` with `memory_limit=-1` and the latest Composer 2 release.
 
@@ -70,6 +76,8 @@ Refresh both in the same change:
 4. Delete `.cache/`, then run `composer run setup` with your database settings. Check that `.cache/wordpress/wp-includes/version.php` reports the pinned version: setup matches it as a prefix against the releases wordpress.org currently offers, so a pin such as `6.9.1` could install `6.9.12`.
 5. Run `composer run lint`, `composer run analyse` and `composer run test`.
 6. Commit `composer.json` and `composer.lock` together.
+
+`composer.json` holds PHPUnit at `^9.6`. On the PHP 8.2 platform, `themeplate/tester` would otherwise let the update move it to PHPUnit 11, which deprecates the suite's `@dataProvider` annotations on non-static methods. Moving to PHPUnit 11 is a change of its own.
 
 `composer update` needs the advisory waiver in `composer.json` (`config.audit.ignore`). `coenjacobs/mozart` 0.7.1 requires `league/flysystem` 1.x, and Composer blocks every 1.x release for advisory `PKSA-w9tt-7782-78jx`, which has no fixed 1.x release. Mozart is a development-only build tool and flysystem is never shipped. The waiver is limited to that one advisory, and to blocking only (`"apply": "block"`): security blocking stays on for every other advisory, and `composer audit` still reports this one. Installing from the lock does not need the waiver.
 

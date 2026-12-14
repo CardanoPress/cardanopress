@@ -6,8 +6,6 @@
 
 namespace Tests\Integration;
 
-use CardanoPress\Clients\BlockfrostClient;
-use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Promise\Create;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
 use CardanoPress\Dependencies\Monolog\Handler\NullHandler;
@@ -17,24 +15,29 @@ use PBWebDev\CardanoPress\Actions\AdminAction;
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Blockfrost;
+use PBWebDev\CardanoPress\ChainSettings;
 use ReflectionMethod;
 use ReflectionProperty;
 use Tests\LoadDependencies;
-use Tests\MakesAccessible;
+use Tests\OfflineChain;
 use WP_UnitTestCase;
 
 class AdminActionTest extends WP_UnitTestCase
 {
     use LoadDependencies;
-    use MakesAccessible;
 
     private const POOL_ID = 'pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy';
     private const OTHER_POOL_ID = 'pool1z5uqdk7dzdxaae5633fqfcu2eqzy3a3rgtuvy087fdld7yws0xt';
+    private const DEMETER_KEYS = [
+        'mainnet' => 'blockfrostMainnetKey',
+        'preprod' => 'blockfrostPreprodKey',
+        'preview' => 'blockfrostPreviewKey',
+    ];
 
     /** @var string[] Chain Provider request paths, in order. */
     private array $requested = [];
-    /** @var string[] The testnet API Key loaded for each Chain Provider client, in order. */
-    private array $testnetKeys = [];
+    /** @var string[] The host and the API Key of each Chain Provider request, in order. */
+    private array $keys = [];
     private ?Application $previous = null;
 
     public function setUp(): void
@@ -46,41 +49,36 @@ class AdminActionTest extends WP_UnitTestCase
             define('CARDANOPRESS_FILE', dirname(__DIR__, 2) . '/cardanopress.php');
         }
 
-        $instance = $this->accessible(new ReflectionProperty(Application::class, 'instance'));
+        $instance = new ReflectionProperty(Application::class, 'instance');
 
         if ($instance->isInitialized()) {
             $this->previous = $instance->getValue();
         }
 
         $this->requested = [];
-        $this->testnetKeys = [];
+        $this->keys = [];
         $requested = &$this->requested;
-        $testnetKeys = &$this->testnetKeys;
+        $keys = &$this->keys;
 
-        // OfflineHttp sees only WordPress HTTP; the Chain Provider client is Guzzle, so swap it here.
-        $record = static function (Blockfrost $blockfrost) use (&$requested, &$testnetKeys): void {
-            $testnetKeys[] = Blockfrost::getProjectId('testnet');
+        ChainSettings::useHandler(static function (RequestInterface $request) use (&$requested, &$keys) {
+            $requested[] = $request->getUri()->getPath();
+            $keys[] = $request->getUri()->getHost() . ' ' .
+                $request->getHeaderLine('project_id') . $request->getHeaderLine('dmtr-api-key');
+
+            return Create::promiseFor(new Response(404, [], '{}'));
+        });
+
+        add_action('cardanopress_blockfrost_init', static function (Blockfrost $blockfrost): void {
             $blockfrost->useLogger(new Logger('blockfrost', [new NullHandler()]));
-            $blockfrost->setClient(new BlockfrostClient('tester', HandlerStack::create(
-                static function (RequestInterface $request) use (&$requested) {
-                    $requested[] = $request->getUri()->getPath();
-
-                    return Create::promiseFor(new Response(404, [], '{}'));
-                }
-            )));
-        };
-
-        add_action('cardanopress_blockfrost_init', $record);
-
-        Blockfrost::useProjectIds('mainnetKey', 'testnetKey');
+        });
     }
 
     public function tear_down(): void
     {
-        Blockfrost::useProjectIds('', '');
+        OfflineChain::register();
 
         if (null !== $this->previous) {
-            $this->accessible(new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
+            (new ReflectionProperty(Application::class, 'instance'))->setValue(null, $this->previous);
         }
 
         parent::tear_down();
@@ -96,10 +94,10 @@ class AdminActionTest extends WP_UnitTestCase
         update_option(Admin::OPTION_KEY, $stored);
 
         $application = new Application(CARDANOPRESS_FILE);
-        $admin = $this->accessible(new ReflectionProperty(Application::class, 'admin'))->getValue($application);
+        $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
 
-        foreach (['blockfrostFields', 'poolDelegationFields'] as $method) {
-            $this->accessible(new ReflectionMethod(Admin::class, $method))->invoke($admin);
+        foreach (['chainProviderFields', 'demeterFields', 'blockfrostFields', 'poolDelegationFields'] as $method) {
+            (new ReflectionMethod(Admin::class, $method))->invoke($admin);
         }
 
         (new AdminAction())->setupHooks();
@@ -112,8 +110,31 @@ class AdminActionTest extends WP_UnitTestCase
     private function posted(array $poolIds): array
     {
         return [
-            'blockfrost_project_id' => ['mainnet' => 'mainnetKey', 'testnet' => 'testnetKey'],
+            'blockfrost_project_id' => ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey'],
             'delegation_pool_id' => $poolIds,
+        ];
+    }
+
+    /**
+     * @param array<string, string> $poolIds
+     * @return array<string, mixed>
+     */
+    private function postedForDemeter(array $poolIds, string $testnet = 'preprod'): array
+    {
+        return [
+            'chain_provider' => 'demeter',
+            'chain_testnet' => $testnet,
+            'demeter_api_key' => self::DEMETER_KEYS,
+            'delegation_pool_id' => $poolIds,
+        ];
+    }
+
+    /** @return array<string, array<string, string>> */
+    private function poolData(): array
+    {
+        return [
+            'mainnet' => ['pool_id' => self::POOL_ID, 'ticker' => 'MAIN'],
+            'testnet' => ['pool_id' => self::OTHER_POOL_ID, 'ticker' => 'TEST'],
         ];
     }
 
@@ -149,10 +170,7 @@ class AdminActionTest extends WP_UnitTestCase
     private function storedWithPoolData(): array
     {
         return $this->posted(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]) + [
-            'delegation_pool_data' => [
-                'mainnet' => ['pool_id' => self::POOL_ID, 'ticker' => 'MAIN'],
-                'testnet' => ['pool_id' => self::OTHER_POOL_ID, 'ticker' => 'TEST'],
-            ],
+            'delegation_pool_data' => $this->poolData(),
         ];
     }
 
@@ -184,12 +202,77 @@ class AdminActionTest extends WP_UnitTestCase
         $this->settingsPage($stored);
 
         $posted = $this->posted($stored['delegation_pool_id']);
-        $posted['blockfrost_project_id']['testnet'] = 'newTestnetKey';
+        $posted['blockfrost_project_id']['testnet'] = 'preprodNewKey';
 
         update_option(Admin::OPTION_KEY, $posted);
 
-        $this->assertNotSame([], $this->requested);
-        $this->assertSame(['newTestnetKey'], array_values(array_unique($this->testnetKeys)));
+        $this->assertSame(
+            ['cardano-mainnet.blockfrost.io mainnetKey', 'cardano-preprod.blockfrost.io preprodNewKey'],
+            $this->keys
+        );
+    }
+
+    public function test_switching_the_provider_looks_the_pools_up_with_it(): void
+    {
+        $this->settingsPage($this->storedWithPoolData());
+
+        $posted = $this->postedForDemeter(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]);
+        $posted['blockfrost_project_id'] = ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey'];
+
+        update_option(Admin::OPTION_KEY, $posted);
+
+        $this->assertSame(
+            [
+                'cardano-mainnet.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['mainnet'],
+                'cardano-preprod.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['preprod'],
+            ],
+            $this->keys
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function storedForDemeter(): array
+    {
+        return $this->postedForDemeter(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]) + [
+            'delegation_pool_data' => $this->poolData(),
+        ];
+    }
+
+    public function test_switching_the_testnet_network_looks_the_pools_up_on_it(): void
+    {
+        $stored = $this->storedForDemeter();
+        $this->settingsPage($stored);
+
+        update_option(Admin::OPTION_KEY, $this->postedForDemeter($stored['delegation_pool_id'], 'preview'));
+
+        $this->assertContains('cardano-preview.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['preview'], $this->keys);
+    }
+
+    public function test_changing_the_demeter_key_in_use_looks_the_pools_up_with_it(): void
+    {
+        $stored = $this->storedForDemeter();
+        $this->settingsPage($stored);
+
+        $posted = $this->postedForDemeter($stored['delegation_pool_id']);
+        $posted['demeter_api_key']['preprod'] = 'blockfrostNewPreprodKey';
+
+        update_option(Admin::OPTION_KEY, $posted);
+
+        $this->assertContains('cardano-preprod.blockfrost-m1.dmtr.host blockfrostNewPreprodKey', $this->keys);
+    }
+
+    public function test_changing_the_demeter_key_of_the_network_not_chosen_keeps_the_stored_pool_data(): void
+    {
+        $stored = $this->storedForDemeter();
+        $this->settingsPage($stored);
+
+        $posted = $this->postedForDemeter($stored['delegation_pool_id']);
+        $posted['demeter_api_key']['preview'] = 'blockfrostNewPreviewKey';
+
+        update_option(Admin::OPTION_KEY, $posted);
+
+        $this->assertSame([], $this->requested);
+        $this->assertSame($stored['delegation_pool_data'], get_option(Admin::OPTION_KEY)['delegation_pool_data']);
     }
 
     /** @return array<string, mixed> Both pool IDs set, with pool data stored for mainnet only. */
@@ -212,7 +295,6 @@ class AdminActionTest extends WP_UnitTestCase
         $stored = $this->storedWithoutTestnetPoolData();
         $stored['blockfrost_project_id']['testnet'] = '';
         $this->settingsPage($stored);
-        Blockfrost::useProjectIds('mainnetKey', '');
 
         $this->loadThePage();
 

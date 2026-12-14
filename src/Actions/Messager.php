@@ -52,7 +52,7 @@ class Messager extends AbstractMessager
                 'somethingWrong' => __('Something is wrong. Please try again', 'cardanopress'),
                 /* translators: %s: cardano environment */
                 'unsupportedNetwork' => __('Unsupported network %s', 'cardanopress'),
-                'blockfrostError' => __('Blockfrost API Error. Please try again', 'cardanopress'),
+                'blockfrostError' => __('Chain data error. Please try again', 'cardanopress'),
                 'notPermitted' => __('You don\'t have permission to do this.', 'cardanopress'),
                 'incorrectSignature' => __('Provided data signature is incorrect.', 'cardanopress'),
                 'accountNotLinked' => __(
@@ -68,7 +68,7 @@ class Messager extends AbstractMessager
                 'delegation' => __('Incomplete delegation settings. Empty pool details.', 'cardanopress'),
                 'transaction' => __('Unable to save transaction details to user meta.', 'cardanopress'),
                 'payment' => __('Incomplete payment settings. Empty wallet address to send funds.', 'cardanopress'),
-                'blockfrost' => __('Bad blockfrost response. Actual data received in separate log.', 'cardanopress'),
+                'blockfrost' => __('Bad chain data response. Actual data received in separate log.', 'cardanopress'),
             ],
         ];
     }
