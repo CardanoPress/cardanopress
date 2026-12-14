@@ -254,14 +254,18 @@ class CoreAction implements HookInterface
     }
 
     /**
-     * Asset details, cached per network and unit. Null when the request failed.
+     * Asset details, cached per Network and unit, so a site that moves its testnet side to another
+     * Network never reads the old one's answers. Null when the request failed.
      *
+     * @param string $network The wallet's network, as the user profile saved it.
      * @return array<string, mixed>|null
      */
     protected function assetDetails(Blockfrost $blockfrost, string $network, string $unit): ?array
     {
-        $key = self::ASSET_CACHE_PREFIX . md5($network . '|' . $unit);
-        $cached = get_transient($key);
+        $chain = ChainSettings::current()->network($network);
+        // A wallet network that reads no Network has no cache entry of its own.
+        $key = '' === $chain ? '' : self::ASSET_CACHE_PREFIX . md5($chain . '|' . $unit);
+        $cached = '' === $key ? false : get_transient($key);
 
         if (is_array($cached) && ! empty($cached)) {
             return $cached;
@@ -274,7 +278,7 @@ class CoreAction implements HookInterface
         }
 
         // Registry metadata missing now can still arrive, so that answer is kept only an hour.
-        if (! empty($data)) {
+        if ('' !== $key && ! empty($data)) {
             set_transient($key, $data, null === ($data['metadata'] ?? null) ? HOUR_IN_SECONDS : 12 * HOUR_IN_SECONDS);
         }
 
