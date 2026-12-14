@@ -309,7 +309,9 @@ class Shortcode extends AbstractShortcode
             return '';
         }
 
-        $cacheKey = 'cardanopress_balance_' . md5($queryNetwork . '|' . $args['address']);
+        // Keyed on the Network, as preprod and preview addresses look alike.
+        $network = ChainSettings::current()->network($queryNetwork);
+        $cacheKey = 'cardanopress_balance_' . md5($network . '|' . $args['address']);
         $value = get_transient($cacheKey);
 
         if (false === $value) {

@@ -19,6 +19,7 @@ use CardanoPress\Dependencies\Monolog\Logger;
 use PBWebDev\CardanoPress\Actions\CoreAction;
 use PBWebDev\CardanoPress\Actions\Messager;
 use PBWebDev\CardanoPress\Actions\WalletAction;
+use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Application;
 use PBWebDev\CardanoPress\Blockfrost;
 use PBWebDev\CardanoPress\Profile;
@@ -367,14 +368,17 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
     /** @param array<int, array{int, array<mixed>|null}> $responses */
     private function blockfrost(array $responses): Blockfrost
     {
-        $queue = array_map(
-            fn (array $item) => new Response($item[0], [], (string) json_encode($item[1])),
-            $responses
-        );
+        $queue = array_map([$this, 'response'], $responses);
         $blockfrost = new Blockfrost('mainnet', new Logger('test', [new NullHandler()]));
         $blockfrost->setClient(new BlockfrostClient('tester', HandlerStack::create(new MockHandler($queue))));
 
         return $blockfrost;
+    }
+
+    /** @param array{int, array<mixed>|null} $item */
+    private function response(array $item): Response
+    {
+        return new Response($item[0], [], (string) json_encode($item[1]));
     }
 
     private function connectedUser(string $network, string ...$roles): Profile
@@ -445,6 +449,65 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
         $key = CoreAction::ASSET_CACHE_PREFIX . md5('mainnet|' . $unit);
         $this->assertSame($asset, get_transient($key));
         $this->assertEqualsWithDelta(time() + $ttl, (int) get_option('_transient_timeout_' . $key), 5);
+    }
+
+    /** A site that moves its testnet side to another Network reads that Network's assets at once. */
+    public function test_asset_details_are_cached_per_network(): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('testnet');
+        $holding = [200, [['unit' => $unit, 'quantity' => '1']]];
+        $asset = static fn (string $name) => [
+            'asset' => $unit,
+            'policy_id' => $policyId,
+            'asset_name' => '74657374',
+            'fingerprint' => 'asset1' . $name,
+            'quantity' => '1',
+            'onchain_metadata' => null,
+            'metadata' => null,
+        ];
+        $settings = [
+            'chain_provider' => 'demeter',
+            'chain_testnet' => 'preprod',
+            'demeter_api_key' => ['mainnet' => '', 'preprod' => 'preprodKey', 'preview' => 'previewKey'],
+        ];
+
+        update_option(Admin::OPTION_KEY, $settings);
+        $preprod = $this->blockfrost([$holding, [200, $asset('preprod')]]);
+        (new CoreAction())->checkWalletAssets('stake_test1', $profile, $preprod);
+
+        update_option(Admin::OPTION_KEY, ['chain_testnet' => 'preview'] + $settings);
+        $queue = new MockHandler([$this->response($holding), $this->response([200, $asset('preview')])]);
+        $blockfrost = new Blockfrost('testnet', new Logger('test', [new NullHandler()]));
+        $blockfrost->setClient(new BlockfrostClient('tester', HandlerStack::create($queue)));
+        (new CoreAction())->checkWalletAssets('stake_test1', $profile, $blockfrost);
+
+        $this->assertSame(0, $queue->count(), 'The preview asset was not requested.');
+        $this->assertSame($asset('preview'), get_transient(CoreAction::ASSET_CACHE_PREFIX . md5('preview|' . $unit)));
+        $this->assertSame($asset('preprod'), get_transient(CoreAction::ASSET_CACHE_PREFIX . md5('preprod|' . $unit)));
+    }
+
+    /** A wallet network that reads no Network has nothing to share a cache entry with. */
+    public function test_asset_details_are_not_cached_without_a_network(): void
+    {
+        $policyId = str_repeat('a', 56);
+        $unit = $policyId . '74657374';
+        $this->options['asset_access'] = [['id' => $policyId, 'role' => 'editor']];
+        $profile = $this->connectedUser('preview');
+        $asset = ['asset' => $unit, 'policy_id' => $policyId, 'asset_name' => '74657374', 'metadata' => null];
+
+        update_option(Admin::OPTION_KEY, ['chain_provider' => 'demeter', 'chain_testnet' => 'preprod']);
+        (new CoreAction())->checkWalletAssets(
+            'stake_test1',
+            $profile,
+            $this->blockfrost([[200, [['unit' => $unit, 'quantity' => '1']]], [200, $asset]])
+        );
+
+        foreach (['', 'preview', 'preprod', 'testnet'] as $network) {
+            $this->assertFalse(get_transient(CoreAction::ASSET_CACHE_PREFIX . md5($network . '|' . $unit)));
+        }
     }
 
     public function test_asset_roles_are_kept_when_a_blockfrost_call_fails(): void
