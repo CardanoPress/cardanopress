@@ -7,7 +7,7 @@ $baseDir   = dirname($vendorDir);
 
 return array(
 	'1adb4ff695388b04d573ca23d2979f89' => array(
-		'version' => 'dev-feat/demeter-provider',
+		'version' => '3.0.0.0',
 		'path'    => $vendorDir . '/cardanopress/framework/dependencies/compatibility.php'
 	),
 );
