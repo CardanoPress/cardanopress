@@ -6,6 +6,7 @@
 
 namespace Tests\Integration;
 
+use CardanoPress\Helpers\WalletHelper;
 use PBWebDev\CardanoPress\Actions\CoreAction;
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Application;
@@ -81,5 +82,36 @@ class TestnetNetworkTest extends WP_UnitTestCase
 
         $this->assertSame('preprod', apply_filters('cardanopress_testnet_network', 'preprod'));
         $this->assertSame('unresolved', apply_filters('cardanopress_testnet_network', 'unresolved'));
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function for_cardanoscan_links(): array
+    {
+        return [
+            'preview chosen' => [
+                ['chain_provider' => 'demeter', 'chain_testnet' => 'preview'],
+                'https://preview.cardanoscan.io/transaction/abc',
+            ],
+            'preprod chosen' => [
+                ['chain_provider' => 'demeter', 'chain_testnet' => 'preprod'],
+                'https://preprod.cardanoscan.io/transaction/abc',
+            ],
+            'nothing saved' => [[], 'https://preprod.cardanoscan.io/transaction/abc'],
+        ];
+    }
+
+    /**
+     * @dataProvider for_cardanoscan_links
+     * @param array<string, mixed> $saved
+     */
+    public function test_a_testnet_wallet_links_to_its_network_explorer(array $saved, string $expected): void
+    {
+        update_option(Admin::OPTION_KEY, $saved);
+
+        $this->assertSame($expected, WalletHelper::getCardanoscanLink('testnet', 'transaction/abc'));
+        $this->assertSame(
+            'https://cardanoscan.io/transaction/abc',
+            WalletHelper::getCardanoscanLink('mainnet', 'transaction/abc')
+        );
     }
 }
