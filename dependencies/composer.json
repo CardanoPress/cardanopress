@@ -10,12 +10,6 @@
       "cweagans/composer-patches": true
     }
   },
-  "repositories": [
-    {
-      "type": "vcs",
-      "url": "https://github.com/CardanoPress/framework"
-    }
-  ],
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require": {
@@ -24,7 +18,7 @@
     "ext-fileinfo": "*",
     "ext-ctype": "*",
     "automattic/jetpack-autoloader": "6.0.4",
-    "cardanopress/framework": "dev-feat/demeter-provider",
+    "cardanopress/framework": "^3.0",
     "kermage/cardanophp": "^1.1.1"
   },
   "require-dev": {

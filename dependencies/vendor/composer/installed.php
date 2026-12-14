@@ -38,9 +38,9 @@
             'dev_requirement' => false,
         ),
         'cardanopress/framework' => array(
-            'pretty_version' => 'dev-feat/demeter-provider',
-            'version' => 'dev-feat/demeter-provider',
-            'reference' => '0d2003db42129e5e9885f948f3c365a55854b44e',
+            'pretty_version' => 'v3.0.0',
+            'version' => '3.0.0.0',
+            'reference' => '12d6c64e3b013aa6da191f3299408d06e9a64356',
             'type' => 'library',
             'install_path' => __DIR__ . '/../cardanopress/framework',
             'aliases' => array(),
