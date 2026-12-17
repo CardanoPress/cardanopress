@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/donate/?hosted_button_id=T8MR6AMVWWGK8
 Tags: cardano, blockchain, web3, nft, token gating
 Requires at least: 5.9
 Tested up to: 7.2.99
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 Requires PHP: 8.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/licenses.html
@@ -146,6 +146,10 @@ This plugin does not collect or process any personal user data.
 == Changelog ==
 
 You can follow our [GitHub release](https://github.com/CardanoPress/cardanopress/releases) for full details on updates to the plugins.
+
+= 2.0.1 =
+- Fix testnet reading nothing on Demeter sites with one testnet API Key and no Testnet Network chosen; testnet now uses that key's Network, and admins see a notice when a Demeter testnet API Key is saved but testnet still cannot read
+- Fix sign-ins and role rechecks waiting minutes when the Chain Provider cannot be reached; after a failed connection and its one retry, chain reads stop for the rest of that request
 
 = 2.0.0 =
 - Choose Blockfrost or Demeter as the Chain Provider, with a Demeter API Key for each Network (Mainnet, Preprod, Preview); sites with a Blockfrost Project ID keep using Blockfrost
