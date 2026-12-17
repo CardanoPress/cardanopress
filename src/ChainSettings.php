@@ -10,10 +10,14 @@ namespace PBWebDev\CardanoPress;
 use CardanoPress\Chain\ChainClient;
 use CardanoPress\Chain\Network;
 use CardanoPress\Clients\BlockfrostClient;
+use CardanoPress\Dependencies\GuzzleHttp\Exception\ConnectException;
+use CardanoPress\Dependencies\GuzzleHttp\Exception\RequestException;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Promise\Create;
 use CardanoPress\Dependencies\GuzzleHttp\Promise\PromiseInterface;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
+use CardanoPress\Dependencies\GuzzleHttp\Utils;
+use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
 
 /**
  * The site's Chain Provider settings as saved: the Chain Provider, the Network the wallets' testnet side
@@ -33,6 +37,9 @@ final class ChainSettings
 
     /** @var callable|null */
     private static $handler = null;
+
+    /** Whether a read in this PHP request ended in a failed connection; never stored. */
+    private static bool $unreachable = false;
 
     /** @var array<string, mixed> */
     private array $option;
@@ -70,13 +77,14 @@ final class ChainSettings
 
     /**
      * Lets tests, and manual checks against stubbed Chain Providers, answer every request a client built
-     * here sends, unless the caller passes a handler of its own.
+     * here sends, unless the caller passes a handler of its own. Lifts a stop after a failed connection.
      *
      * @internal
      */
     public static function useHandler(?callable $handler): void
     {
         self::$handler = $handler;
+        self::$unreachable = false;
     }
 
     /**
@@ -195,7 +203,7 @@ final class ChainSettings
      * with a 401, and nothing reaches any Chain Provider.
      *
      * @param callable|null $handler    A Guzzle handler, in place of the one useHandler() set.
-     * @param int|null      $maxRetries How often a 429, a 503 or a failed connection is retried.
+     * @param int|null      $maxRetries How often a 429 or a 503 is retried; a failed connection, once at most.
      */
     public function client(string $network, ?callable $handler = null, ?int $maxRetries = null): BlockfrostClient
     {
@@ -226,13 +234,58 @@ final class ChainSettings
             return self::unconfigured();
         }
 
-        $handler = $handler ?? self::$handler;
+        $handler = self::stopAfterFailedConnection($handler ?? self::$handler ?? Utils::chooseHandler(), $maxRetries);
 
         if ('demeter' === $provider) {
             return ChainClient::demeter($chain, $apiKey, $handler, $maxRetries);
         }
 
         return ChainClient::blockfrost($chain, $apiKey, $handler, $maxRetries);
+    }
+
+    /**
+     * Retries a try that fails to connect only once. When a read ends in a failed connection, every client
+     * built here rejects each later request of this PHP request without sending it, so an unreachable Chain
+     * Provider costs at most two tries and one wait per request rather than every read's retries.
+     */
+    private static function stopAfterFailedConnection(callable $handler, int $maxRetries): callable
+    {
+        // The failed connections of the read in progress; a client sends one read at a time.
+        $failures = 0;
+
+        return static function (RequestInterface $request, array $options) use ($handler, $maxRetries, &$failures) {
+            if (self::$unreachable) {
+                return Create::rejectionFor(
+                    new RequestException('The Chain Provider could not be reached earlier in this request', $request)
+                );
+            }
+
+            $retries = (int) ($options['retries'] ?? 0);
+
+            if (0 === $retries) {
+                $failures = 0;
+            }
+
+            return $handler($request, $options)->then(
+                null,
+                static function ($reason) use ($request, $retries, $maxRetries, &$failures) {
+                    if (! $reason instanceof ConnectException) {
+                        return Create::rejectionFor($reason);
+                    }
+
+                    $failures++;
+
+                    if (1 === $failures && $retries < $maxRetries) {
+                        return Create::rejectionFor($reason);
+                    }
+
+                    self::$unreachable = true;
+
+                    // Any other exception ends the read here: the client retries only a ConnectException.
+                    return Create::rejectionFor(new RequestException($reason->getMessage(), $request, null, $reason));
+                }
+            );
+        };
     }
 
     private static function supported(): bool
