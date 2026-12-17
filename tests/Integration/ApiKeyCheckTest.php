@@ -265,6 +265,25 @@ class ApiKeyCheckTest extends WP_UnitTestCase
         $this->assertSame([], $this->warnings());
     }
 
+    /**
+     * On a Demeter site, which never queries with the Project ID, the testnet Network can come from its only
+     * Demeter testnet API Key instead of the Project ID's prefix.
+     */
+    public function test_a_blockfrost_testnet_project_id_on_a_demeter_site_is_checked_on_the_inferred_network(): void
+    {
+        $this->settingsPage();
+        $saved = $this->demeter(['preview' => 'blockfrostPreviewKey'], '');
+        update_option(Admin::OPTION_KEY, $saved);
+        $this->requests = [];
+        $this->answersGenesis('preprodKey', 'preprod');
+
+        $saved['blockfrost_project_id'] = ['mainnet' => '', 'testnet' => 'preprodKey'];
+        update_option(Admin::OPTION_KEY, $saved);
+
+        $this->assertSame(['cardano-preview.blockfrost.io/api/v0/genesis preprodKey'], $this->requests);
+        $this->assertSame(['The Blockfrost Project ID for Preview belongs to Preprod.'], $this->warnings());
+    }
+
     private function notice(string $screen): string
     {
         set_current_screen($screen);

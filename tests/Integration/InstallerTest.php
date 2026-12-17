@@ -225,6 +225,7 @@ class InstallerTest extends WP_UnitTestCase
 
         $notices = [
             'noticeApplicationNotReady',
+            'noticeTestnetNetwork',
             'noticeBlockfrostShutdown',
             'noticeApiKeyWarnings',
             'noticePluginReview',

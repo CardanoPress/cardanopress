@@ -52,6 +52,7 @@ class Installer extends AbstractInstaller
 
         add_action('plugins_loaded', [$this, 'loaded'], -1);
         add_action('admin_notices', [$this, 'noticeApplicationNotReady']);
+        add_action('admin_notices', [$this, 'noticeTestnetNetwork']);
         add_action('admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('network_admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('admin_notices', [$this, 'noticeApiKeyWarnings']);
@@ -78,7 +79,8 @@ class Installer extends AbstractInstaller
 
     public function noticeApplicationNotReady(): void
     {
-        if ($this->application->isReady()) {
+        // A saved Demeter testnet API Key has its own notice, which this one would contradict.
+        if ($this->application->isReady() || '' !== $this->testnetNetworkProblem()) {
             return;
         }
 
@@ -102,6 +104,71 @@ class Installer extends AbstractInstaller
             </p>
         </div>
         <?php
+    }
+
+    /** Not dismissible: it lasts while the testnet side cannot read. */
+    public function noticeTestnetNetwork(): void
+    {
+        $problem = $this->testnetNetworkProblem();
+
+        if ('' === $problem || ! current_user_can('manage_options') || ! $this->onDashboardOrSettings()) {
+            return;
+        }
+
+        ?>
+        <div class="notice notice-warning">
+            <p>
+                <?php echo wp_kses($problem, [
+                    'strong' => [],
+                    'a' => [
+                        'href' => [],
+                        'target' => [],
+                    ],
+                ]); ?>
+            </p>
+        </div>
+        <?php
+    }
+
+    /** What keeps a Demeter site with a saved testnet API Key from reading testnet, or empty when nothing does. */
+    private function testnetNetworkProblem(): string
+    {
+        $settings = ChainSettings::current();
+        $keyNetworks = $settings->demeterTestnets();
+
+        if ('demeter' !== $settings->provider() || [] === $keyNetworks || $settings->isReady('testnet')) {
+            return '';
+        }
+
+        $name = '<strong>' . $this->application->getData('Name') . '</strong>';
+        $link = $this->getSettingsLink(__('settings', 'cardanopress'));
+        $network = $settings->network('testnet');
+
+        // Unset with one key, the testnet Network is that key's, so an unset one here means both are saved.
+        if ('' === $network) {
+            return sprintf(
+                /* translators: 1: plugin name, 2: settings link */
+                __('%1$s: Demeter API Keys are saved for Preprod and Preview. Choose which one testnet wallets query as the Testnet Network in the %2$s.', 'cardanopress'), // phpcs:ignore Generic.Files.LineLength.TooLong
+                $name,
+                $link
+            );
+        }
+
+        return sprintf(
+            /* translators: 1: plugin name, 2: the Testnet Network, 3: the Network of the saved key, 4: settings link */
+            __('%1$s: testnet wallets query %2$s, but the Demeter API Key is saved for %3$s only. Choose %3$s as the Testnet Network, or add a %2$s key, in the %4$s.', 'cardanopress'), // phpcs:ignore Generic.Files.LineLength.TooLong
+            $name,
+            ucfirst($network),
+            ucfirst($keyNetworks[0]),
+            $link
+        );
+    }
+
+    private function onDashboardOrSettings(): bool
+    {
+        $screen = get_current_screen();
+
+        return null !== $screen && in_array($screen->id, ['dashboard', 'toplevel_page_' . Admin::OPTION_KEY], true);
     }
 
     public function noticeBlockfrostShutdown(): void
@@ -179,9 +246,7 @@ class Installer extends AbstractInstaller
      */
     public function noticeApiKeyWarnings(): void
     {
-        $screen = get_current_screen();
-
-        if (null === $screen || ! in_array($screen->id, ['dashboard', 'toplevel_page_' . Admin::OPTION_KEY], true)) {
+        if (! $this->onDashboardOrSettings()) {
             return;
         }
 

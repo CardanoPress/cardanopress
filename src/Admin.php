@@ -80,7 +80,10 @@ class Admin extends AbstractAdmin
                 ],
                 'testnet' => [
                     'title' => __('Testnet Network', 'cardanopress'),
-                    'description' => __('The Network that testnet wallets query.', 'cardanopress'),
+                    'description' => __(
+                        'The Network that testnet wallets query. When unset on Demeter, the Network of the single saved Demeter testnet API Key is used.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                        'cardanopress'
+                    ),
                     'type' => 'select',
                     'options' => [
                         'preprod' => 'Preprod',
