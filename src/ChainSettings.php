@@ -250,6 +250,7 @@ final class ChainSettings
      */
     private static function stopAfterFailedConnection(callable $handler, int $maxRetries): callable
     {
+        // The failed connections of the read in progress; a client sends one read at a time.
         $failures = 0;
 
         return static function (RequestInterface $request, array $options) use ($handler, $maxRetries, &$failures) {
@@ -274,7 +275,7 @@ final class ChainSettings
 
                     $failures++;
 
-                    if ($failures < 2 && $retries < $maxRetries) {
+                    if (1 === $failures && $retries < $maxRetries) {
                         return Create::rejectionFor($reason);
                     }
 
