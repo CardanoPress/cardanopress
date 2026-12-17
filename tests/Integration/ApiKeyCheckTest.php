@@ -213,6 +213,39 @@ class ApiKeyCheckTest extends WP_UnitTestCase
         $this->assertSame(['The Demeter API Key for Mainnet could not be checked.'], $this->warnings());
     }
 
+    /** A key check that fails to connect stops every later key check and read in the same request. */
+    public function test_a_key_that_cannot_be_checked_stops_later_checks(): void
+    {
+        $this->settingsPage();
+        update_option(Admin::OPTION_KEY, $this->demeter([]));
+        $this->answers['blockfrostSlowKey'] = static function (RequestInterface $request): PromiseInterface {
+            return Create::rejectionFor(new ConnectException('Connection timed out', $request));
+        };
+        $this->answersGenesis('blockfrostPreprodKey', 'preprod');
+
+        update_option(
+            Admin::OPTION_KEY,
+            $this->demeter(['mainnet' => 'blockfrostSlowKey', 'preprod' => 'blockfrostPreprodKey'])
+        );
+
+        $this->assertSame(
+            ['cardano-mainnet.blockfrost-m1.dmtr.host/api/v0/genesis blockfrostSlowKey'],
+            $this->requests
+        );
+        $this->assertSame(
+            [
+                'The Demeter API Key for Mainnet could not be checked.',
+                'The Demeter API Key for Preprod could not be checked.',
+            ],
+            $this->warnings()
+        );
+
+        $read = ChainSettings::current()->client('testnet')->request('GET', 'genesis');
+
+        $this->assertSame(500, $read['status_code']);
+        $this->assertCount(1, $this->requests);
+    }
+
     public function test_an_unchanged_key_is_not_checked_again(): void
     {
         $this->settingsPage();
