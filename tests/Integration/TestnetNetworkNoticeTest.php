@@ -103,6 +103,7 @@ class TestnetNetworkNoticeTest extends WP_UnitTestCase
             'Choose Preview as the Testnet Network, or add a Preprod key, in the <a href="',
             $notice
         );
+        $this->assertStringNotContainsString('is-dismissible', $notice);
     }
 
     /** @return array<string, array{string[], string, string, array<string, mixed>}> */
@@ -194,6 +195,13 @@ class TestnetNetworkNoticeTest extends WP_UnitTestCase
         $this->save([]);
 
         $this->assertStringContainsString(self::NOT_READY, $this->notice('noticeApplicationNotReady', 'edit-post'));
+    }
+
+    public function test_the_not_ready_notice_shows_on_a_blockfrost_site_with_demeter_testnet_keys(): void
+    {
+        $this->save(['preprod', 'preview'], '', 'blockfrost');
+
+        $this->assertStringContainsString(self::NOT_READY, $this->notice('noticeApplicationNotReady'));
     }
 
     public function test_a_mismatch_beside_a_ready_mainnet_still_shows_the_notice(): void
