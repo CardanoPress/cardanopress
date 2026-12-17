@@ -195,6 +195,37 @@ class ChainConnectionStopTest extends WP_UnitTestCase
         $this->assertCount(2, $this->requests);
     }
 
+    /** Guzzle's default handler, as on a live site: a refused connection to a local port. */
+    public function test_the_default_handler_trips_the_stop(): void
+    {
+        ChainSettings::useHandler(null);
+        $refused = ['proxy' => 'http://127.0.0.1:1', 'connect_timeout' => 2, 'timeout' => 2];
+        $client = ChainSettings::keyClient('demeter', 'mainnet', 'blockfrostMainnetKey', 0);
+
+        $first = $client->request('GET', 'genesis', $refused);
+        $later = $client->request('GET', 'genesis', $refused);
+
+        $this->assertSame(500, $first['status_code']);
+        $this->assertStringContainsString('cURL error 7', (string) json_encode($first['error'] ?? ''));
+        $this->assertSame(500, $later['status_code']);
+        $this->assertStringContainsString('earlier in this request', (string) json_encode($later['error'] ?? ''));
+    }
+
+    public function test_a_handler_passed_to_the_client_trips_the_stop(): void
+    {
+        $failing = static function (RequestInterface $request): PromiseInterface {
+            return Create::rejectionFor(new ConnectException('cURL error 7: Connection refused', $request));
+        };
+        $own = new Blockfrost('mainnet', new Logger('blockfrost', [new NullHandler()]));
+        $own->setClient(ChainSettings::current()->client('mainnet', $failing));
+
+        $own->getEpochsLatest();
+
+        $this->assertSame(500, $own->lastStatus());
+        $this->assertSame([], $this->blockfrost()->getEpochsLatest());
+        $this->assertSame([], $this->requests);
+    }
+
     public function test_an_unready_network_still_answers_locally_after_the_stop(): void
     {
         update_option(Admin::OPTION_KEY, [
