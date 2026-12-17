@@ -9,6 +9,7 @@ namespace Tests\Integration;
 use CardanoPress\Dependencies\GuzzleHttp\Handler\MockHandler;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
+use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Blockfrost;
 use PBWebDev\CardanoPress\ChainSettings;
@@ -120,6 +121,143 @@ class ChainSettingsTest extends WP_UnitTestCase
         if ('' === $expected) {
             $this->assertFalse($settings->isReady('testnet'));
         }
+    }
+
+    /**
+     * @param string[] $networks The Networks with a saved Demeter API Key.
+     * @return array<string, mixed>
+     */
+    private function demeterKeys(array $networks, string $testnet = '', string $provider = 'demeter'): array
+    {
+        $keys = array_intersect_key(self::DEMETER_KEYS, array_flip($networks));
+
+        return [
+            'chain_provider' => $provider,
+            'chain_testnet' => $testnet,
+            'demeter_api_key' => $keys + ['mainnet' => '', 'preprod' => '', 'preview' => ''],
+        ];
+    }
+
+    /** @return array<string, array{array<string, mixed>, string, string, string}> */
+    public function for_testnet_read(): array
+    {
+        $preprodHost = 'cardano-preprod.blockfrost-m1.dmtr.host';
+        $previewHost = 'cardano-preview.blockfrost-m1.dmtr.host';
+        $preprodKey = self::DEMETER_KEYS['preprod'];
+        $previewKey = self::DEMETER_KEYS['preview'];
+        $bothKeys = $this->demeterKeys(['preprod', 'preview']);
+        $oldProjectId = ['blockfrost_project_id' => ['mainnet' => '', 'testnet' => 'preprodOld']];
+        $junkPreview = $this->demeterKeys(['preprod']);
+        $junkPreview['demeter_api_key']['preview'] = ['blockfrostPreviewKey'];
+
+        return [
+            'only a preprod key, unset' => [$this->demeterKeys(['preprod']), 'preprod', $preprodHost, $preprodKey],
+            'only a preview key, unset' => [$this->demeterKeys(['preview']), 'preview', $previewHost, $previewKey],
+            'only a preview key, provider unset' => [
+                $this->demeterKeys(['mainnet', 'preview'], '', ''),
+                'preview',
+                $previewHost,
+                $previewKey,
+            ],
+            'both keys, unset, no project id' => [$bothKeys, '', '', ''],
+            'both keys, unset, a preprod project id' => [
+                $bothKeys + $oldProjectId,
+                'preprod',
+                $preprodHost,
+                $preprodKey,
+            ],
+            'preprod chosen, only a preview key' => [$this->demeterKeys(['preview'], 'preprod'), 'preprod', '', ''],
+            'only a preview key beside a preprod project id' => [
+                $this->demeterKeys(['preview']) + $oldProjectId,
+                'preview',
+                $previewHost,
+                $previewKey,
+            ],
+            'a preprod key beside a preview key of the wrong type' => [
+                $junkPreview,
+                'preprod',
+                $preprodHost,
+                $preprodKey,
+            ],
+            'a blockfrost site keeps its project id prefix' => [
+                $this->demeterKeys(['preview'], '', '') + $oldProjectId,
+                'preprod',
+                'cardano-preprod.blockfrost.io',
+                'preprodOld',
+            ],
+            'blockfrost chosen keeps its project id prefix' => [
+                $this->demeterKeys(['preview'], '', 'blockfrost') + $oldProjectId,
+                'preprod',
+                'cardano-preprod.blockfrost.io',
+                'preprodOld',
+            ],
+            'no demeter testnet key, a preview project id' => [
+                $this->demeterKeys(['mainnet']) + ['blockfrost_project_id' => ['testnet' => 'previewOld']],
+                'preview',
+                '',
+                '',
+            ],
+        ];
+    }
+
+    /**
+     * Where a testnet wallet's read goes; an empty host means it is answered locally with a 401.
+     *
+     * @dataProvider for_testnet_read
+     * @param array<string, mixed> $option
+     */
+    public function test_testnet_read(array $option, string $network, string $host, string $apiKey): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{}')]));
+        $stack->push(Middleware::history($history));
+        $settings = ChainSettings::fromOption($option);
+
+        $response = $settings->client('testnet', $stack, 0)->request('GET', 'blocks/latest');
+
+        $this->assertSame($network, $settings->network('testnet'));
+        $this->assertSame('' !== $host, $settings->isReady('testnet'));
+
+        if ('' === $host) {
+            $this->assertSame([], $history);
+            $this->assertSame(401, $response['status_code']);
+
+            return;
+        }
+
+        $request = $history[0]['request'];
+        $header = 'cardano-preprod.blockfrost.io' === $host ? 'project_id' : 'dmtr-api-key';
+
+        $this->assertSame($host, $request->getUri()->getHost());
+        $this->assertSame($apiKey, $request->getHeaderLine($header));
+    }
+
+    /** @return array<string, array{string, string, string, string}> */
+    public function for_stored_network_beside_an_inferred_one(): array
+    {
+        return [
+            'preprod inferred, a stored preprod' => ['preprod', 'preprod', 'testnet', self::DEMETER_KEYS['preprod']],
+            'preview inferred, a stored preprod' => ['preview', 'preprod', '', ''],
+            'preview inferred, a stored preview' => ['preview', 'preview', 'testnet', self::DEMETER_KEYS['preview']],
+            'preprod inferred, a stored preview' => ['preprod', 'preview', '', ''],
+        ];
+    }
+
+    /**
+     * Wallets connected before 1.36.5 can have preprod or preview saved as their network.
+     *
+     * @dataProvider for_stored_network_beside_an_inferred_one
+     */
+    public function test_a_stored_network_beside_an_inferred_one(
+        string $keyNetwork,
+        string $network,
+        string $side,
+        string $apiKey
+    ): void {
+        $settings = ChainSettings::fromOption($this->demeterKeys([$keyNetwork]));
+
+        $this->assertSame($side, $settings->side($network));
+        $this->assertSame($apiKey, $settings->apiKey($network));
     }
 
     /** @return array<string, array{array<string, mixed>, string, string}> */

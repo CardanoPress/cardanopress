@@ -162,6 +162,18 @@ final class ChainSettings
         return $this->isReady('mainnet') || $this->isReady('testnet');
     }
 
+    /**
+     * The testnet Networks with a saved Demeter API Key.
+     *
+     * @return string[]
+     */
+    public function demeterTestnets(): array
+    {
+        $keys = array_filter($this->savedKeys('demeter_api_key'));
+
+        return array_values(array_intersect(self::TESTNETS, array_keys($keys)));
+    }
+
     /** Whether both would query the same Chain Provider and Networks with the same API Keys. */
     public function sameChainAs(self $other): bool
     {
@@ -244,13 +256,23 @@ final class ChainSettings
         return new BlockfrostClient('', HandlerStack::create($answer));
     }
 
-    /** The saved testnet Network, or else the one the saved Blockfrost testnet Project ID names. */
+    /**
+     * The saved testnet Network; else, on Demeter, the Network of the single saved Demeter testnet API Key;
+     * else the one the saved Blockfrost testnet Project ID names. Two Demeter testnet keys are never guessed
+     * between.
+     */
     private function testnet(): string
     {
         $saved = $this->option['chain_testnet'] ?? '';
 
         if (in_array($saved, self::TESTNETS, true)) {
             return $saved;
+        }
+
+        $demeterTestnets = 'demeter' === $this->provider() ? $this->demeterTestnets() : [];
+
+        if (1 === count($demeterTestnets)) {
+            return $demeterTestnets[0];
         }
 
         $prefix = substr($this->projectId('testnet'), 0, 7);

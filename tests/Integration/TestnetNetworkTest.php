@@ -62,6 +62,10 @@ class TestnetNetworkTest extends WP_UnitTestCase
                 ['blockfrost_project_id' => ['mainnet' => '', 'testnet' => 'previewSMOKEKEY']],
                 'preview',
             ],
+            'preview from the only Demeter testnet API Key' => [
+                ['demeter_api_key' => ['mainnet' => '', 'preprod' => '', 'preview' => 'previewKey']],
+                'preview',
+            ],
         ];
     }
 
@@ -95,6 +99,10 @@ class TestnetNetworkTest extends WP_UnitTestCase
             'preprod chosen' => [
                 ['chain_provider' => 'demeter', 'chain_testnet' => 'preprod'],
                 'https://preprod.cardanoscan.io/transaction/abc',
+            ],
+            'preview from the only Demeter testnet API Key' => [
+                ['demeter_api_key' => ['mainnet' => '', 'preprod' => '', 'preview' => 'previewKey']],
+                'https://preview.cardanoscan.io/transaction/abc',
             ],
             'nothing saved' => [[], 'https://preprod.cardanoscan.io/transaction/abc'],
         ];
