@@ -266,8 +266,8 @@ class ApiKeyCheckTest extends WP_UnitTestCase
     }
 
     /**
-     * On a Demeter site, which never reads the Project ID, the testnet Network can come from its only Demeter
-     * testnet API Key instead of the Project ID's prefix.
+     * On a Demeter site, which never queries with the Project ID, the testnet Network can come from its only
+     * Demeter testnet API Key instead of the Project ID's prefix.
      */
     public function test_a_blockfrost_testnet_project_id_on_a_demeter_site_is_checked_on_the_inferred_network(): void
     {
