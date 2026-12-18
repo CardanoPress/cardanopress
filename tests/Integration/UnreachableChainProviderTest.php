@@ -61,7 +61,6 @@ class UnreachableChainProviderTest extends WP_UnitTestCase
         }
 
         update_option(Admin::OPTION_KEY, [
-            'chain_provider' => 'demeter',
             'demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey'],
             'policy_ids' => [],
             'managed_roles' => ['cpt_managed'],
@@ -73,7 +72,7 @@ class UnreachableChainProviderTest extends WP_UnitTestCase
         $application = new Application(CARDANOPRESS_FILE);
         $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
         $fields = [
-            'chainProviderFields',
+            'testnetNetworkFields',
             'demeterFields',
             'poolDelegationFields',
             'assetsPolicyFields',

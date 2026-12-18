@@ -20,20 +20,16 @@ use CardanoPress\Dependencies\GuzzleHttp\Utils;
 use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
 
 /**
- * The site's Chain Provider settings as saved: the Chain Provider, the Network the wallets' testnet side
- * reads, and the API Key of each side. Upgraded sites keep what their Blockfrost Project IDs imply, with
- * nothing migrated.
+ * The site's Chain Provider settings as saved: the Network the wallets' testnet side reads, and the
+ * Demeter API Key of each side. Demeter is the only Chain Provider.
  *
  * It reads the option directly, so it works before the settings page registers its fields, and it never
  * throws. The framework's chain classes need PHP 8.2, so below it nothing is ready and they never load.
  */
 final class ChainSettings
 {
-    public const PROVIDERS = ['blockfrost', 'demeter'];
+    public const PROVIDERS = ['demeter'];
     public const TESTNETS = ['preprod', 'preview'];
-
-    /** The Networks a Blockfrost Project ID can name with its prefix; testnet is retired. */
-    private const PROJECT_ID_NETWORKS = ['mainnet', 'preprod', 'preview', 'testnet'];
 
     /** @var callable|null */
     private static $handler = null;
@@ -44,25 +40,15 @@ final class ChainSettings
     /** @var array<string, mixed> */
     private array $option;
 
-    /** @var array<string, string> Blockfrost Project IDs set for this request through Blockfrost::useProjectIds(). */
-    private array $projectIds;
-
-    /**
-     * @param array<string, mixed>  $option
-     * @param array<string, string> $projectIds
-     */
-    private function __construct(array $option, array $projectIds)
+    /** @param array<string, mixed> $option */
+    private function __construct(array $option)
     {
         $this->option = $option;
-        $this->projectIds = $projectIds;
     }
 
-    /** The saved settings, with the Blockfrost Project IDs set for this request. */
     public static function current(): self
     {
-        $option = get_option(Admin::OPTION_KEY, []);
-
-        return new self(is_array($option) ? $option : [], Blockfrost::projectIdOverrides());
+        return self::fromOption(get_option(Admin::OPTION_KEY, []));
     }
 
     /**
@@ -72,7 +58,48 @@ final class ChainSettings
      */
     public static function fromOption($value): self
     {
-        return new self(is_array($value) ? $value : [], []);
+        return new self(is_array($value) ? $value : []);
+    }
+
+    /**
+     * The settings with the Blockfrost Project IDs deleted and a Chain Provider of Blockfrost cleared, or
+     * null when they hold neither. Where the testnet Project ID's prefix still decides the testnet Network,
+     * that Network is stored first, so the site reads the same Network afterwards.
+     *
+     * @param mixed $value
+     * @return array<string, mixed>|null
+     */
+    public static function withoutBlockfrost($value): ?array
+    {
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $onBlockfrost = 'blockfrost' === ($value['chain_provider'] ?? '');
+
+        if (! $onBlockfrost && ! array_key_exists('blockfrost_project_id', $value)) {
+            return null;
+        }
+
+        $settings = new self($value);
+        $saved = $value['chain_testnet'] ?? '';
+
+        // With one Demeter testnet API Key, that key's Network decides already.
+        if (! in_array($saved, self::TESTNETS, true) && 1 !== count($settings->demeterTestnets())) {
+            $network = $settings->testnet();
+
+            if ('' !== $network) {
+                $value['chain_testnet'] = $network;
+            }
+        }
+
+        unset($value['blockfrost_project_id']);
+
+        if ($onBlockfrost) {
+            unset($value['chain_provider']);
+        }
+
+        return $value;
     }
 
     /**
@@ -87,26 +114,9 @@ final class ChainSettings
         self::$unreachable = false;
     }
 
-    /**
-     * A saved choice wins. Unset, a site with a Blockfrost Project ID keeps Blockfrost, as does a site
-     * given Project IDs for this request with no Demeter API Key saved; any other site uses Demeter.
-     */
+    /** Every site reads through Demeter, whatever Chain Provider it saved before 2.1.0. */
     public function provider(): string
     {
-        $saved = $this->option['chain_provider'] ?? '';
-
-        if (in_array($saved, self::PROVIDERS, true)) {
-            return $saved;
-        }
-
-        if ([] !== array_filter($this->savedKeys('blockfrost_project_id'))) {
-            return 'blockfrost';
-        }
-
-        if ([] !== array_filter($this->projectIds) && [] === array_filter($this->savedKeys('demeter_api_key'))) {
-            return 'blockfrost';
-        }
-
         return 'demeter';
     }
 
@@ -145,19 +155,7 @@ final class ChainSettings
             return '';
         }
 
-        if ('demeter' === $this->provider()) {
-            return $this->savedKeys('demeter_api_key')[$target] ?? '';
-        }
-
-        $projectId = $this->projectId($this->side($network));
-        $prefix = substr($projectId, 0, 7);
-
-        // A Project ID that names another Network never queries this one in its place.
-        if (in_array($prefix, self::PROJECT_ID_NETWORKS, true) && $prefix !== $target) {
-            return '';
-        }
-
-        return $projectId;
+        return $this->savedKeys('demeter_api_key')[$target] ?? '';
     }
 
     public function isReady(string $network): bool
@@ -182,13 +180,9 @@ final class ChainSettings
         return array_values(array_intersect(self::TESTNETS, array_keys($keys)));
     }
 
-    /** Whether both would query the same Chain Provider and Networks with the same API Keys. */
+    /** Whether both would query the same Networks with the same API Keys. */
     public function sameChainAs(self $other): bool
     {
-        if ($this->provider() !== $other->provider()) {
-            return false;
-        }
-
         foreach (['mainnet', 'testnet'] as $side) {
             if ($this->network($side) !== $other->network($side) || $this->apiKey($side) !== $other->apiKey($side)) {
                 return false;
@@ -236,11 +230,7 @@ final class ChainSettings
 
         $handler = self::stopAfterFailedConnection($handler ?? self::$handler ?? Utils::chooseHandler(), $maxRetries);
 
-        if ('demeter' === $provider) {
-            return ChainClient::demeter($chain, $apiKey, $handler, $maxRetries);
-        }
-
-        return ChainClient::blockfrost($chain, $apiKey, $handler, $maxRetries);
+        return ChainClient::demeter($chain, $apiKey, $handler, $maxRetries);
     }
 
     /**
@@ -310,9 +300,9 @@ final class ChainSettings
     }
 
     /**
-     * The saved testnet Network; else, on Demeter, the Network of the single saved Demeter testnet API Key;
-     * else the one the saved Blockfrost testnet Project ID names. Two Demeter testnet keys are never guessed
-     * between.
+     * The saved testnet Network; else the Network of the single saved Demeter testnet API Key; else, until
+     * the upgrade deletes them, the one the saved Blockfrost testnet Project ID names. Two Demeter testnet
+     * keys are never guessed between.
      */
     private function testnet(): string
     {
@@ -322,27 +312,15 @@ final class ChainSettings
             return $saved;
         }
 
-        $demeterTestnets = 'demeter' === $this->provider() ? $this->demeterTestnets() : [];
+        $demeterTestnets = $this->demeterTestnets();
 
         if (1 === count($demeterTestnets)) {
             return $demeterTestnets[0];
         }
 
-        $prefix = substr($this->projectId('testnet'), 0, 7);
+        $prefix = substr($this->savedKeys('blockfrost_project_id')['testnet'] ?? '', 0, 7);
 
         return in_array($prefix, self::TESTNETS, true) ? $prefix : '';
-    }
-
-    /** The Blockfrost Project ID for a side; one set for this request wins on a Blockfrost site. */
-    private function projectId(string $side): string
-    {
-        $override = $this->projectIds[$side] ?? '';
-
-        if ('' !== $override && 'blockfrost' === $this->provider()) {
-            return $override;
-        }
-
-        return $this->savedKeys('blockfrost_project_id')[$side] ?? '';
     }
 
     /**

@@ -66,9 +66,11 @@ class ApplicationTest extends WP_UnitTestCase
                 ['chain_testnet' => 'preview', 'demeter_api_key' => ['preview' => 'blockfrostPreviewKey']],
                 true,
             ],
-            'blockfrost only' => [['blockfrost_project_id' => ['mainnet' => '', 'testnet' => 'preprodAbc']], true],
-            'a blockfrost project id for another network' => [
-                ['blockfrost_project_id' => ['mainnet' => 'preprodAbc', 'testnet' => '']],
+            'blockfrost project ids only' => [
+                [
+                    'chain_provider' => 'blockfrost',
+                    'blockfrost_project_id' => ['mainnet' => 'mainnetAbc', 'testnet' => 'preprodAbc'],
+                ],
                 false,
             ],
             'empty' => [[], false],
@@ -107,7 +109,6 @@ class ApplicationTest extends WP_UnitTestCase
     public function test_network(string $connected, string $network, string $ticker, string $address): void
     {
         update_option('cardanopress', [
-            'chain_provider' => 'demeter',
             'chain_testnet' => 'preview',
             'demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey', 'preview' => 'blockfrostPreviewKey'],
             'delegation_pool_data' => [

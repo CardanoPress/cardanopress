@@ -93,7 +93,7 @@ class ApiKeyCheckTest extends WP_UnitTestCase
         $application = new Application(CARDANOPRESS_FILE);
         $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
 
-        foreach (['chainProviderFields', 'demeterFields', 'blockfrostFields'] as $method) {
+        foreach (['testnetNetworkFields', 'demeterFields'] as $method) {
             (new ReflectionMethod(Admin::class, $method))->invoke($admin);
         }
 
@@ -176,16 +176,16 @@ class ApiKeyCheckTest extends WP_UnitTestCase
     public function test_a_rejected_key(): void
     {
         $this->settingsPage();
-        update_option(Admin::OPTION_KEY, ['blockfrost_project_id' => ['mainnet' => '', 'testnet' => '']]);
-        $this->answers['mainnetBadKey'] = static fn (): PromiseInterface => Create::promiseFor(new Response(403));
+        update_option(Admin::OPTION_KEY, $this->demeter([]));
+        $this->answers['blockfrostBadKey'] = static fn (): PromiseInterface => Create::promiseFor(new Response(403));
 
-        update_option(Admin::OPTION_KEY, ['blockfrost_project_id' => ['mainnet' => 'mainnetBadKey', 'testnet' => '']]);
+        update_option(Admin::OPTION_KEY, $this->demeter(['mainnet' => 'blockfrostBadKey']));
 
         $this->assertSame(
-            ['cardano-mainnet.blockfrost.io/api/v0/genesis mainnetBadKey'],
+            ['cardano-mainnet.blockfrost-m1.dmtr.host/api/v0/genesis blockfrostBadKey'],
             $this->requests
         );
-        $this->assertSame(['The Blockfrost Project ID for Mainnet was rejected.'], $this->warnings());
+        $this->assertSame(['The Demeter API Key for Mainnet was rejected.'], $this->warnings());
     }
 
     public function test_an_unauthorized_demeter_key(): void
@@ -286,35 +286,50 @@ class ApiKeyCheckTest extends WP_UnitTestCase
         $this->assertSame(['The Demeter API Key for Preview belongs to Preprod.'], $this->warnings());
     }
 
-    public function test_a_blockfrost_testnet_project_id_is_checked_on_the_testnet_network(): void
+    /** @return array<string, array{array<string, mixed>}> */
+    public function for_saved_before(): array
     {
-        $this->settingsPage();
-        update_option(Admin::OPTION_KEY, ['blockfrost_project_id' => ['mainnet' => '', 'testnet' => '']]);
-        $this->answersGenesis('previewKey', 'preview');
-
-        update_option(Admin::OPTION_KEY, ['blockfrost_project_id' => ['mainnet' => '', 'testnet' => 'previewKey']]);
-
-        $this->assertSame(['cardano-preview.blockfrost.io/api/v0/genesis previewKey'], $this->requests);
-        $this->assertSame([], $this->warnings());
+        return [
+            'nothing saved' => [['blockfrost_project_id' => ['mainnet' => '', 'testnet' => '']]],
+            'demeter keys saved' => [$this->demeter(['preview' => 'blockfrostPreviewKey'], '')],
+        ];
     }
 
     /**
-     * On a Demeter site, which never queries with the Project ID, the testnet Network can come from its only
-     * Demeter testnet API Key instead of the Project ID's prefix.
+     * @dataProvider for_saved_before
+     * @param array<string, mixed> $saved
      */
-    public function test_a_blockfrost_testnet_project_id_on_a_demeter_site_is_checked_on_the_inferred_network(): void
+    public function test_a_changed_blockfrost_project_id_is_not_checked(array $saved): void
     {
         $this->settingsPage();
-        $saved = $this->demeter(['preview' => 'blockfrostPreviewKey'], '');
+        $this->answersGenesis('blockfrostPreviewKey', 'preview');
         update_option(Admin::OPTION_KEY, $saved);
         $this->requests = [];
-        $this->answersGenesis('preprodKey', 'preprod');
 
-        $saved['blockfrost_project_id'] = ['mainnet' => '', 'testnet' => 'preprodKey'];
+        $saved['blockfrost_project_id'] = ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey'];
         update_option(Admin::OPTION_KEY, $saved);
 
-        $this->assertSame(['cardano-preview.blockfrost.io/api/v0/genesis preprodKey'], $this->requests);
-        $this->assertSame(['The Blockfrost Project ID for Preview belongs to Preprod.'], $this->warnings());
+        $this->assertSame([], $this->requests);
+        $this->assertSame([], $this->warnings());
+    }
+
+    public function test_only_the_demeter_api_key_saved_beside_a_project_id_is_checked(): void
+    {
+        $this->settingsPage();
+        update_option(Admin::OPTION_KEY, $this->demeter([]));
+        $this->answersGenesis('blockfrostPreprodKey', 'preprod');
+
+        update_option(
+            Admin::OPTION_KEY,
+            $this->demeter(['preprod' => 'blockfrostPreprodKey'])
+                + ['blockfrost_project_id' => ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey']]
+        );
+
+        $this->assertSame(
+            ['cardano-preprod.blockfrost-m1.dmtr.host/api/v0/genesis blockfrostPreprodKey'],
+            $this->requests
+        );
+        $this->assertSame([], $this->warnings());
     }
 
     private function notice(string $screen): string
