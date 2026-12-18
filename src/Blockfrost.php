@@ -195,7 +195,8 @@ class Blockfrost extends AbstractBlockfrost
 
     /**
      * Changes nothing: Blockfrost is no longer a Chain Provider. It stays because extensions still call it
-     * and the framework's interface requires it, and so the framework's version cannot store the IDs.
+     * and the framework's interface requires it, and it overrides the framework's version, which would
+     * store the IDs.
      *
      * @deprecated 2.0.0 The settings hold the API Keys; ChainSettings reads them.
      */
