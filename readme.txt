@@ -14,7 +14,7 @@ Integrate Cardano with WordPress: web3 wallet login, NFT & token gating, ADA pay
 
 == Description ==
 
-CardanoPress handles the heavy lifting and integration with the Cardano blockchain through a Chain Provider, Demeter or Blockfrost, enabling you to interact with the blockchain via your preferred Web3 wallet.
+CardanoPress handles the heavy lifting and integration with the Cardano blockchain through its Chain Provider, Demeter, enabling you to interact with the blockchain via your preferred Web3 wallet. Blockfrost is no longer supported.
 
 We've done all the technical and hard work, so you, as a builder, can integrate Cardano quickly and easily. Use our Bootstrap starter and child theme, or use your favourite page builder, such as Divi, WPBakery, or Elementor, with shortcodes.
 
@@ -70,7 +70,7 @@ Please view all of our documentation and resources on our [website](https://card
 
 == Installation ==
 
-Requirements: WordPress 5.9 or higher, PHP 8.2 or higher, and a free API key from a Chain Provider (Demeter, or Blockfrost until it shuts down).
+Requirements: WordPress 5.9 or higher, PHP 8.2 or higher, and a free API key from Demeter, the Chain Provider.
 
 CardanoPress has been tested on shared and standalone hosting environments, including WordPress.com, Pressable, SiteGround, WP Engine, AWS and many more.
 
@@ -86,11 +86,11 @@ Go to **Plugins** in the WordPress admin area and click **Activate** on CardanoP
 
 = 3. Get a free Demeter API key =
 
-CardanoPress reads the Cardano blockchain through [Demeter](https://demeter.run/)'s Blockfrost-compatible API. Sign in to the Demeter Console, create a Blockfrost port for each network you use (Mainnet, Preprod or Preview), and copy each port's API key. Every port can start on Demeter's free tier; enroll the project in its free-tier program to keep it past 30 days. Sites with a Blockfrost Project ID keep using Blockfrost until it shuts down; Blockfrost's Preview network closes on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.
+CardanoPress reads the Cardano blockchain through [Demeter](https://demeter.run/)'s Blockfrost-compatible API. Sign in to the Demeter Console, create a Blockfrost port for each network you use (Mainnet, Preprod or Preview), and copy each port's API key. Every port can start on Demeter's free tier; enroll the project in its free-tier program to keep it past 30 days. Blockfrost is no longer supported, and CardanoPress 2.1.0 removes saved Blockfrost Project IDs.
 
 = 4. Configure CardanoPress =
 
-Open the CardanoPress settings screen, choose Demeter as the Chain Provider, paste in the API key for each network, and choose which network testnet wallets use. Once saved, your WordPress website is connected to the Cardano blockchain and ready to use wallet login, token gating, payments and delegation.
+Open the CardanoPress settings screen, paste in the Demeter API key for each network, and choose which network testnet wallets use. Once saved, your WordPress website is connected to the Cardano blockchain and ready to use wallet login, token gating, payments and delegation.
 
 For detailed documentation, tutorials and shortcode references, visit the [CardanoPress documentation website](https://cardanopress.io).
 
@@ -452,6 +452,9 @@ First stable release (exact same version as 0.40.1)
 == Upgrade Notice ==
 
 Please ensure that you back up your website before upgrading or modifying any of the code.
+
+= 2.1.0 =
+Blockfrost is no longer supported: Demeter is the Chain Provider. Add a Demeter API Key for each Network you use. The upgrade removes saved Blockfrost Project IDs.
 
 = 2.0.0 =
 Requires PHP 8.2 or higher; update PHP first. Choose Blockfrost or Demeter as the Chain Provider, and add a Demeter API Key for each Network you use. Blockfrost closes Preview on December 15, 2026, Preprod on December 30, 2026 and Mainnet on January 31, 2027.
