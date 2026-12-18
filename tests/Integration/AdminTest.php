@@ -61,9 +61,8 @@ class AdminTest extends WP_UnitTestCase
 
         foreach (
             [
-                'chainProviderFields',
+                'testnetNetworkFields',
                 'demeterFields',
-                'blockfrostFields',
                 'googleRecaptchaFields',
                 'poolDelegationFields',
                 'paymentAddressFields',
@@ -86,7 +85,6 @@ class AdminTest extends WP_UnitTestCase
         $networks = ['mainnet' => '', 'testnet' => ''];
 
         return [
-            'chain provider' => ['chain_provider', ''],
             'testnet network' => ['chain_testnet', ''],
             'demeter keys' => ['demeter_api_key', ['mainnet' => '', 'preprod' => '', 'preview' => '']],
             'recaptcha keys' => ['recaptcha_key', ['site' => '', 'secret' => '']],
@@ -115,36 +113,64 @@ class AdminTest extends WP_UnitTestCase
         $this->assertSame($expected, $application->option($key));
     }
 
+    /**
+     * The settings the plugin registers on init, as the settings API publishes them.
+     *
+     * @return array<string, mixed>
+     */
+    private function registeredSettings(): array
+    {
+        $application = new Application(CARDANOPRESS_FILE);
+        $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
+
+        remove_all_actions('init');
+        $admin->setupHooks();
+        do_action('init');
+
+        return (array) apply_filters('themeplate_setting_' . Admin::OPTION_KEY . '_schema', []);
+    }
+
+    public function test_the_settings_hold_the_testnet_network_and_the_demeter_api_keys(): void
+    {
+        $schema = $this->registeredSettings();
+
+        $this->assertArrayHasKey('chain_testnet', $schema);
+        $this->assertArrayHasKey('demeter_api_key', $schema);
+        $this->assertArrayHasKey('delegation_pool_id', $schema);
+    }
+
+    public function test_the_settings_offer_no_chain_provider_and_no_blockfrost_project_id(): void
+    {
+        $schema = $this->registeredSettings();
+
+        $this->assertArrayNotHasKey('chain_provider', $schema);
+        $this->assertArrayNotHasKey('blockfrost_project_id', $schema);
+    }
+
     /** @return array<string, array{array<string, mixed>}> */
-    public function for_unset_chain_settings(): array
+    public function for_unset_testnet_network(): array
     {
         return [
-            'posted empty' => [['chain_provider' => '', 'chain_testnet' => '']],
+            'posted empty' => [['chain_testnet' => '']],
             'not posted' => [[]],
         ];
     }
 
     /**
-     * An upgraded site keeps Blockfrost through any later save while its Chain Provider stays unset.
-     *
-     * @dataProvider for_unset_chain_settings
+     * @dataProvider for_unset_testnet_network
      * @param array<string, mixed> $posted
      */
-    public function test_saving_unset_chain_settings_keeps_them_unset(array $posted): void
+    public function test_saving_an_unset_testnet_network_keeps_it_unset(array $posted): void
     {
-        $projectIds = ['mainnet' => 'mainnetProjectId', 'testnet' => 'preprodProjectId'];
-        $application = $this->application(['blockfrost_project_id' => $projectIds]);
+        $application = $this->application(['chain_testnet' => 'preview']);
 
-        update_option(Admin::OPTION_KEY, $posted + ['blockfrost_project_id' => $projectIds]);
+        update_option(Admin::OPTION_KEY, $posted + ['demeter_api_key' => ['preprod' => 'k1', 'preview' => 'k2']]);
 
         $saved = get_option(Admin::OPTION_KEY);
-        $settings = ChainSettings::current();
 
-        $this->assertSame('', $saved['chain_provider'] ?? '');
         $this->assertSame('', $saved['chain_testnet'] ?? '');
-        $this->assertSame('', $application->option('chain_provider'));
-        $this->assertSame('blockfrost', $settings->provider());
-        $this->assertSame('preprod', $settings->network('testnet'));
+        $this->assertSame('', $application->option('chain_testnet'));
+        $this->assertSame('', ChainSettings::current()->network('testnet'));
     }
 
     public function test_wanted_policy_ids_without_saved_policy_ids(): void

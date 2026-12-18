@@ -21,12 +21,6 @@ class Installer extends AbstractInstaller
     protected Compatibility $compatibility;
 
     public const DATA_PREFIX = 'cardanopress_';
-    /** The day each Blockfrost Network closes. */
-    private const BLOCKFROST_CLOSING = [
-        'preview' => '2026-12-15',
-        'preprod' => '2026-12-30',
-        'mainnet' => '2027-01-31',
-    ];
 
     protected function initialize(): void
     {
@@ -53,8 +47,6 @@ class Installer extends AbstractInstaller
         add_action('plugins_loaded', [$this, 'loaded'], -1);
         add_action('admin_notices', [$this, 'noticeApplicationNotReady']);
         add_action('admin_notices', [$this, 'noticeTestnetNetwork']);
-        add_action('admin_notices', [$this, 'noticeBlockfrostShutdown']);
-        add_action('network_admin_notices', [$this, 'noticeBlockfrostShutdown']);
         add_action('admin_notices', [$this, 'noticeApiKeyWarnings']);
         add_action('admin_notices', [$this, 'noticePluginReview']);
         add_action('admin_notices', [$this, 'noticePossibleIssues']);
@@ -66,6 +58,29 @@ class Installer extends AbstractInstaller
         add_action(self::DATA_PREFIX . 'activating', [$this, 'doActivate']);
         add_action(self::DATA_PREFIX . 'upgrading', [$this, 'doUpgrade'], 10, 2);
         add_filter('plugin_action_links_' . $this->pluginBaseName, [$this, 'mergeSettingsLink']);
+    }
+
+    /**
+     * Removes the Blockfrost settings before the upgrades keyed on the version core last ran, on every admin
+     * request and on activation, so an update from any version, or an upgrade that did not finish, gets it.
+     */
+    public function maybeDoUpgrades(?bool $isActivating = false): void
+    {
+        $this->removeBlockfrostSettings();
+
+        parent::maybeDoUpgrades($isActivating);
+    }
+
+    private function removeBlockfrostSettings(): void
+    {
+        $upgraded = ChainSettings::withoutBlockfrost(get_option(Admin::OPTION_KEY, []));
+
+        if (null === $upgraded) {
+            return;
+        }
+
+        AdminAction::saveWithoutChecks($upgraded);
+        $this->log(__('Removed the Blockfrost settings', 'cardanopress'));
     }
 
     public function loaded(): void
@@ -89,18 +104,19 @@ class Installer extends AbstractInstaller
             <p>
                 <?php echo wp_kses(
                     sprintf(
-                        /* translators: %s: plugin name */
-                        __('%s needs an API Key from its Chain Provider.', 'cardanopress'),
+                        /* translators: 1: plugin name, 2: settings link */
+                        __('%1$s needs a Demeter API Key. Add one in the %2$s.', 'cardanopress'),
                         '<strong>' . $this->application->getData('Name') . '</strong>',
+                        $this->getSettingsLink(__('settings', 'cardanopress')),
                     ),
-                    'strong'
+                    [
+                        'strong' => [],
+                        'a' => [
+                            'href' => [],
+                            'target' => [],
+                        ],
+                    ]
                 ); ?>
-                <?php echo wp_kses($this->getSettingsLink(__('Please set here', 'cardanopress'), '_blank'), [
-                    'a' => [
-                        'href' => [],
-                        'target' => [],
-                    ],
-                ]); ?>
             </p>
         </div>
         <?php
@@ -130,13 +146,13 @@ class Installer extends AbstractInstaller
         <?php
     }
 
-    /** What keeps a Demeter site with a saved testnet API Key from reading testnet, or empty when nothing does. */
+    /** What keeps a site with a saved Demeter testnet API Key from reading testnet, or empty when nothing does. */
     private function testnetNetworkProblem(): string
     {
         $settings = ChainSettings::current();
         $keyNetworks = $settings->demeterTestnets();
 
-        if ('demeter' !== $settings->provider() || [] === $keyNetworks || $settings->isReady('testnet')) {
+        if ([] === $keyNetworks || $settings->isReady('testnet')) {
             return '';
         }
 
@@ -169,76 +185,6 @@ class Installer extends AbstractInstaller
         $screen = get_current_screen();
 
         return null !== $screen && in_array($screen->id, ['dashboard', 'toplevel_page_' . Admin::OPTION_KEY], true);
-    }
-
-    public function noticeBlockfrostShutdown(): void
-    {
-        if (
-            'blockfrost' !== ChainSettings::current()->provider() ||
-            ! current_user_can(is_network_admin() ? 'manage_network_plugins' : 'activate_plugins') ||
-            ! $this->shouldNotice('blockfrost')
-        ) {
-            return;
-        }
-
-        $today = $this->today();
-        $closing = array_filter(
-            self::BLOCKFROST_CLOSING,
-            static fn (string $date): bool => $date >= $today
-        );
-        $name = '<strong>' . $this->application->getData('Name') . '</strong>';
-
-        ?>
-        <div
-            class="notice notice-warning is-dismissible cardanopress-notice"
-            id="<?php echo esc_attr($this->noticeId('blockfrost')); ?>"
-        >
-            <p>
-                <?php echo wp_kses(
-                    sprintf(
-                        [] === $closing
-                            /* translators: %s: plugin name */
-                            ? __('%s: Blockfrost has shut down.', 'cardanopress')
-                            /* translators: %s: plugin name */
-                            : __('%s: Blockfrost is shutting down.', 'cardanopress'),
-                        $name,
-                    ),
-                    'strong'
-                ); ?>
-                <?php foreach ($closing as $network => $date) : ?>
-                    <?php echo esc_html(
-                        sprintf(
-                            /* translators: 1: Network name, 2: date */
-                            __('Its %1$s Network closes on %2$s.', 'cardanopress'),
-                            ucfirst($network),
-                            mysql2date(get_option('date_format'), $date),
-                        )
-                    ); ?>
-                <?php endforeach; ?>
-            </p>
-            <p>
-                <?php echo wp_kses(
-                    sprintf(
-                        /* translators: %s: settings link */
-                        __('Add a Demeter API Key and choose Demeter as the Chain Provider in the %s.', 'cardanopress'),
-                        $this->getSettingsLink(__('settings', 'cardanopress')),
-                    ),
-                    [
-                        'a' => [
-                            'href' => [],
-                            'target' => [],
-                        ],
-                    ]
-                ); ?>
-            </p>
-        </div>
-        <?php
-    }
-
-    /** The site's date, as Y-m-d. */
-    protected function today(): string
-    {
-        return (string) wp_date('Y-m-d');
     }
 
     /**
@@ -522,7 +468,6 @@ class Installer extends AbstractInstaller
 
     public function doUpgrade(string $currentVersion, string $appVersion): void
     {
-        $this->application->userProfile()->dismissNotice('blockfrost', true);
         $this->application->userProfile()->dismissNotice('review', true);
 
         if ('' === $currentVersion) {

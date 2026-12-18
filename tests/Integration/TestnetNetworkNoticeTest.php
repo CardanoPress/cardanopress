@@ -21,7 +21,7 @@ class TestnetNetworkNoticeTest extends WP_UnitTestCase
 
     private const CHOOSE = 'Demeter API Keys are saved for Preprod and Preview.';
     private const MISMATCH = 'testnet wallets query Preprod, but the Demeter API Key is saved for Preview only.';
-    private const NOT_READY = 'needs an API Key from its Chain Provider';
+    private const NOT_READY = 'needs a Demeter API Key';
 
     public function setUp(): void
     {
@@ -117,7 +117,12 @@ class TestnetNetworkNoticeTest extends WP_UnitTestCase
             'the key for the chosen network' => [['preview'], 'preview', 'demeter', []],
             'no demeter testnet key' => [['mainnet'], '', 'demeter', []],
             'nothing saved' => [[], '', 'demeter', []],
-            'a blockfrost site' => [['preview'], 'preprod', 'blockfrost', []],
+            'a blockfrost site, a project id names one' => [
+                ['preprod', 'preview'],
+                '',
+                'blockfrost',
+                $preprodProjectId,
+            ],
         ];
     }
 
@@ -197,11 +202,30 @@ class TestnetNetworkNoticeTest extends WP_UnitTestCase
         $this->assertStringContainsString(self::NOT_READY, $this->notice('noticeApplicationNotReady', 'edit-post'));
     }
 
-    public function test_the_not_ready_notice_shows_on_a_blockfrost_site_with_demeter_testnet_keys(): void
+    /** @return array<string, array{string[], string, string}> */
+    public function for_blockfrost_site(): array
     {
-        $this->save(['preprod', 'preview'], '', 'blockfrost');
+        return [
+            'two keys, testnet network unset' => [['preprod', 'preview'], '', self::CHOOSE],
+            'a key for the other network' => [['preview'], 'preprod', self::MISMATCH],
+        ];
+    }
 
-        $this->assertStringContainsString(self::NOT_READY, $this->notice('noticeApplicationNotReady'));
+    /**
+     * A saved Blockfrost Chain Provider is ignored, so its Demeter testnet API Keys get the testnet notice.
+     *
+     * @dataProvider for_blockfrost_site
+     * @param string[] $networks
+     */
+    public function test_a_blockfrost_site_gets_the_testnet_notice_in_place_of_the_not_ready_one(
+        array $networks,
+        string $testnet,
+        string $problem
+    ): void {
+        $this->save($networks, $testnet, 'blockfrost');
+
+        $this->assertSame('', $this->notice('noticeApplicationNotReady'));
+        $this->assertStringContainsString($problem, $this->notice('noticeTestnetNetwork'));
     }
 
     public function test_a_mismatch_beside_a_ready_mainnet_still_shows_the_notice(): void

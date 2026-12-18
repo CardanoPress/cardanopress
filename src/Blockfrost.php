@@ -159,11 +159,6 @@ use CardanoPress\Foundation\AbstractBlockfrost;
  */
 class Blockfrost extends AbstractBlockfrost
 {
-    protected static array $projectIds = array(
-        'mainnet' => '',
-        'testnet' => '',
-    );
-
     /**
      * Queries the site's Chain Provider. A network that is not ready gets a client that answers every
      * request itself, so nothing is sent; the framework's constructor would pick the host from the API
@@ -199,26 +194,14 @@ class Blockfrost extends AbstractBlockfrost
     }
 
     /**
-     * Overrides the saved Blockfrost Project IDs for this request, on a site whose Chain Provider is
-     * Blockfrost; on a Demeter site it changes nothing. Empty values keep the saved ones.
+     * Changes nothing: Blockfrost is no longer a Chain Provider. It stays because extensions still call it
+     * and the framework's interface requires it, and it overrides the framework's version, which would
+     * store the IDs.
      *
      * @deprecated 2.0.0 The settings hold the API Keys; ChainSettings reads them.
      */
     public static function useProjectIds(string $mainnet, string $testnet): void
     {
-        self::$projectIds['mainnet'] = $mainnet;
-        self::$projectIds['testnet'] = $testnet;
-    }
-
-    /**
-     * The Project IDs useProjectIds() set for this request.
-     *
-     * @internal
-     * @return array<string, string>
-     */
-    public static function projectIdOverrides(): array
-    {
-        return self::$projectIds;
     }
 
     /**

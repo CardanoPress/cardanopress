@@ -10,6 +10,8 @@ use CardanoPress\Dependencies\GuzzleHttp\Handler\MockHandler;
 use CardanoPress\Dependencies\GuzzleHttp\HandlerStack;
 use CardanoPress\Dependencies\GuzzleHttp\Middleware;
 use CardanoPress\Dependencies\GuzzleHttp\Psr7\Response;
+use CardanoPress\Dependencies\Monolog\Logger;
+use CardanoPress\Dependencies\Psr\Http\Message\RequestInterface;
 use PBWebDev\CardanoPress\Admin;
 use PBWebDev\CardanoPress\Blockfrost;
 use PBWebDev\CardanoPress\ChainSettings;
@@ -35,7 +37,6 @@ class ChainSettingsTest extends WP_UnitTestCase
 
     public function tear_down(): void
     {
-        Blockfrost::useProjectIds('', '');
         OfflineChain::register();
 
         parent::tear_down();
@@ -64,22 +65,18 @@ class ChainSettingsTest extends WP_UnitTestCase
         ];
     }
 
-    /** @return array<string, array{array<string, mixed>, string}> */
+    /** @return array<string, array{array<string, mixed>}> */
     public function for_provider(): array
     {
         return [
-            'stored demeter beside a project id' => [
-                $this->blockfrost(['mainnet' => 'mainnetAbc'], 'demeter'),
-                'demeter',
-            ],
-            'stored blockfrost without a project id' => [$this->blockfrost([], 'blockfrost'), 'blockfrost'],
-            'unset with a mainnet project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc']), 'blockfrost'],
-            'unset with a testnet project id' => [$this->blockfrost(['testnet' => 'preprodAbc']), 'blockfrost'],
-            'unset without a project id' => [$this->blockfrost([]), 'demeter'],
-            'unset with demeter keys' => [$this->demeter('preprod', ''), 'demeter'],
-            'junk with a project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc'], 'nexus'), 'blockfrost'],
-            'junk without a project id' => [$this->blockfrost([], 'nexus'), 'demeter'],
-            'nothing saved' => [[], 'demeter'],
+            'stored demeter beside a project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc'], 'demeter')],
+            'stored blockfrost with a project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc'], 'blockfrost')],
+            'stored blockfrost without a project id' => [$this->blockfrost([], 'blockfrost')],
+            'unset with a mainnet project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc'])],
+            'unset with a testnet project id' => [$this->blockfrost(['testnet' => 'preprodAbc'])],
+            'unset with demeter keys' => [$this->demeter('preprod', '')],
+            'junk with a project id' => [$this->blockfrost(['mainnet' => 'mainnetAbc'], 'nexus')],
+            'nothing saved' => [[]],
         ];
     }
 
@@ -87,9 +84,9 @@ class ChainSettingsTest extends WP_UnitTestCase
      * @dataProvider for_provider
      * @param array<string, mixed> $option
      */
-    public function test_provider(array $option, string $expected): void
+    public function test_provider_is_always_demeter(array $option): void
     {
-        $this->assertSame($expected, ChainSettings::fromOption($option)->provider());
+        $this->assertSame('demeter', ChainSettings::fromOption($option)->provider());
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -179,17 +176,29 @@ class ChainSettingsTest extends WP_UnitTestCase
                 $preprodHost,
                 $preprodKey,
             ],
-            'a blockfrost site keeps its project id prefix' => [
+            'a project id site reads its single demeter testnet key' => [
                 $this->demeterKeys(['preview'], '', '') + $oldProjectId,
-                'preprod',
-                'cardano-preprod.blockfrost.io',
-                'preprodOld',
+                'preview',
+                $previewHost,
+                $previewKey,
             ],
-            'blockfrost chosen keeps its project id prefix' => [
+            'blockfrost chosen reads its single demeter testnet key' => [
                 $this->demeterKeys(['preview'], '', 'blockfrost') + $oldProjectId,
+                'preview',
+                $previewHost,
+                $previewKey,
+            ],
+            'blockfrost chosen, both keys, a preprod project id' => [
+                $this->demeterKeys(['preprod', 'preview'], '', 'blockfrost') + $oldProjectId,
                 'preprod',
-                'cardano-preprod.blockfrost.io',
-                'preprodOld',
+                $preprodHost,
+                $preprodKey,
+            ],
+            'blockfrost chosen, no demeter testnet key, a preprod project id' => [
+                $this->demeterKeys(['mainnet'], '', 'blockfrost') + $oldProjectId,
+                'preprod',
+                '',
+                '',
             ],
             'no demeter testnet key, a preview project id' => [
                 $this->demeterKeys(['mainnet']) + ['blockfrost_project_id' => ['testnet' => 'previewOld']],
@@ -226,10 +235,9 @@ class ChainSettingsTest extends WP_UnitTestCase
         }
 
         $request = $history[0]['request'];
-        $header = 'cardano-preprod.blockfrost.io' === $host ? 'project_id' : 'dmtr-api-key';
 
         $this->assertSame($host, $request->getUri()->getHost());
-        $this->assertSame($apiKey, $request->getHeaderLine($header));
+        $this->assertSame($apiKey, $request->getHeaderLine('dmtr-api-key'));
     }
 
     /** @return array<string, array{string, string, string, string}> */
@@ -260,36 +268,69 @@ class ChainSettingsTest extends WP_UnitTestCase
         $this->assertSame($apiKey, $settings->apiKey($network));
     }
 
-    /** @return array<string, array{array<string, mixed>, string, string}> */
-    public function for_blockfrost_api_key(): array
+    /** @return array<string, array{array<string, mixed>}> */
+    public function for_project_ids_only(): array
     {
+        $projectIds = ['mainnet' => 'mainnetAbc', 'testnet' => 'preprodAbc'];
+
         return [
-            'mainnet' => [$this->blockfrost(['mainnet' => 'mainnetAbc']), 'mainnet', 'mainnetAbc'],
-            'preprod for testnet' => [$this->blockfrost(['testnet' => 'preprodAbc']), 'testnet', 'preprodAbc'],
-            'preprod for mainnet' => [$this->blockfrost(['mainnet' => 'preprodAbc']), 'mainnet', ''],
-            'mainnet for testnet' => [$this->blockfrost(['testnet' => 'mainnetAbc'], '', 'preprod'), 'testnet', ''],
-            'preview for the preprod testnet' => [
-                $this->blockfrost(['testnet' => 'previewAbc'], '', 'preprod'),
-                'testnet',
-                '',
-            ],
-            'retired testnet prefix' => [$this->blockfrost(['testnet' => 'testnetAbc'], '', 'preprod'), 'testnet', ''],
-            'prefix naming no network' => [$this->blockfrost(['mainnet' => 'abcdefgh']), 'mainnet', 'abcdefgh'],
+            'blockfrost chosen' => [$this->blockfrost($projectIds, 'blockfrost')],
+            'provider unset' => [$this->blockfrost($projectIds)],
+            'testnet network chosen' => [$this->blockfrost($projectIds, 'blockfrost', 'preprod')],
+            'prefix naming no network' => [$this->blockfrost(['mainnet' => 'abcdefgh'], 'blockfrost')],
         ];
     }
 
     /**
-     * A Blockfrost Project ID is used only for the Network its prefix names.
+     * A saved Blockfrost Project ID is never an API Key, and no request leaves the site.
      *
-     * @dataProvider for_blockfrost_api_key
+     * @dataProvider for_project_ids_only
      * @param array<string, mixed> $option
      */
-    public function test_blockfrost_api_key(array $option, string $network, string $expected): void
+    public function test_a_site_with_only_project_ids_reads_nothing(array $option): void
     {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{}'), new Response(200, [], '{}')]));
+        $stack->push(Middleware::history($history));
         $settings = ChainSettings::fromOption($option);
 
-        $this->assertSame($expected, $settings->apiKey($network));
-        $this->assertSame('' !== $expected, $settings->isReady($network));
+        foreach (['mainnet', 'testnet'] as $network) {
+            $response = $settings->client($network, $stack, 0)->request('GET', 'blocks/latest');
+
+            $this->assertSame('', $settings->apiKey($network));
+            $this->assertFalse($settings->isReady($network));
+            $this->assertSame(401, $response['status_code']);
+        }
+
+        $this->assertFalse($settings->hasAnyReadySide());
+        $this->assertSame([], $history);
+    }
+
+    /** @return array<string, array{string}> */
+    public function for_other_provider(): array
+    {
+        return [
+            'blockfrost' => ['blockfrost'],
+            'unknown' => ['nexus'],
+            'empty' => [''],
+        ];
+    }
+
+    /**
+     * @dataProvider for_other_provider
+     */
+    public function test_a_key_client_for_any_other_provider_answers_locally(string $provider): void
+    {
+        $history = [];
+        $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{}')]));
+        $stack->push(Middleware::history($history));
+
+        $response = ChainSettings::keyClient($provider, 'mainnet', 'mainnetAbc', 0, $stack)
+            ->request('GET', 'genesis');
+
+        $this->assertSame(['demeter'], ChainSettings::PROVIDERS);
+        $this->assertSame(401, $response['status_code']);
+        $this->assertSame([], $history);
     }
 
     public function test_demeter_api_key_per_network(): void
@@ -412,7 +453,7 @@ class ChainSettingsTest extends WP_UnitTestCase
             'another key for the network not chosen' => [$otherPreview, true],
             'another key for the chosen network' => [$otherPreprod, false],
             'another testnet network' => [$this->demeter('preview'), false],
-            'another provider' => [$this->demeter('preprod', 'blockfrost'), false],
+            'a saved blockfrost provider' => [$this->demeter('preprod', 'blockfrost'), true],
         ];
     }
 
@@ -455,51 +496,146 @@ class ChainSettingsTest extends WP_UnitTestCase
         $this->assertSame(self::DEMETER_KEYS['preview'], $settings->apiKey('testnet'));
     }
 
-    /** @return array<string, array{string, string}> */
-    public function for_project_ids_on_demeter(): array
+    /** @return array<string, array{mixed}> */
+    public function for_nothing_to_upgrade(): array
     {
         return [
-            'empty' => ['', ''],
-            'set' => ['mainnetX', 'preprodX'],
+            'null' => [null],
+            'a string' => ['blockfrost'],
+            'nothing saved' => [[]],
+            'a demeter site' => [$this->demeter('preprod', '')],
+            'demeter chosen' => [$this->demeter('', 'demeter')],
+            'another provider' => [$this->demeter('', 'nexus')],
         ];
     }
 
     /**
-     * Extensions still set the stored Blockfrost Project IDs before they check readiness.
-     *
-     * @dataProvider for_project_ids_on_demeter
+     * @dataProvider for_nothing_to_upgrade
+     * @param mixed $value
      */
-    public function test_project_ids_change_nothing_on_a_demeter_site(string $mainnet, string $testnet): void
+    public function test_settings_without_blockfrost_need_no_upgrade($value): void
     {
-        update_option(Admin::OPTION_KEY, $this->demeter('preprod', ''));
-
-        Blockfrost::useProjectIds($mainnet, $testnet);
-        $settings = ChainSettings::current();
-
-        $this->assertSame('demeter', $settings->provider());
-        $this->assertTrue(Blockfrost::isReady('mainnet'));
-        $this->assertSame(self::DEMETER_KEYS['mainnet'], Blockfrost::getProjectId('mainnet'));
-        $this->assertSame(self::DEMETER_KEYS['preprod'], $settings->apiKey('testnet'));
+        $this->assertNull(ChainSettings::withoutBlockfrost($value));
     }
 
-    public function test_project_ids_override_the_saved_ones_on_a_blockfrost_site(): void
+    /** @return array<string, array{array<string, mixed>, array<string, mixed>}> */
+    public function for_upgrade_edge_case(): array
     {
-        update_option(Admin::OPTION_KEY, $this->blockfrost(['mainnet' => 'mainnetOld', 'testnet' => 'preprodOld']));
+        $kept = [
+            'delegation_pool_id' => ['mainnet' => 'pool1abc', 'testnet' => ''],
+            'recaptcha_key' => ['site' => 's'],
+        ];
 
-        Blockfrost::useProjectIds('mainnetNew', '');
-
-        $this->assertSame('mainnetNew', Blockfrost::getProjectId('mainnet'));
-        $this->assertSame('preprodOld', Blockfrost::getProjectId('testnet'));
+        return [
+            'an empty project id group' => [['blockfrost_project_id' => []] + $kept, $kept],
+            'a project id group of the wrong type' => [['blockfrost_project_id' => 'preprodAbc'] + $kept, $kept],
+            'a testnet project id of the wrong type' => [
+                ['blockfrost_project_id' => ['testnet' => ['preprodAbc']]] + $kept,
+                $kept,
+            ],
+            'the retired testnet prefix' => [['blockfrost_project_id' => ['testnet' => 'testnetAbc']] + $kept, $kept],
+            'a mainnet prefix on testnet' => [['blockfrost_project_id' => ['testnet' => 'mainnetAbc']] + $kept, $kept],
+            'a testnet network of the wrong value' => [
+                ['chain_testnet' => 'mainnet', 'blockfrost_project_id' => ['testnet' => 'preprodAbc']] + $kept,
+                ['chain_testnet' => 'preprod'] + $kept,
+            ],
+            'blockfrost chosen beside other settings' => [['chain_provider' => 'blockfrost'] + $kept, $kept],
+            'demeter chosen beside a project id' => [
+                ['chain_provider' => 'demeter', 'blockfrost_project_id' => ['mainnet' => 'mainnetAbc']] + $kept,
+                ['chain_provider' => 'demeter'] + $kept,
+            ],
+        ];
     }
 
-    public function test_project_ids_make_a_site_with_nothing_saved_use_blockfrost(): void
+    /**
+     * @dataProvider for_upgrade_edge_case
+     * @param array<string, mixed> $option
+     * @param array<string, mixed> $expected
+     */
+    public function test_upgrade_edge_case(array $option, array $expected): void
     {
-        delete_option(Admin::OPTION_KEY);
+        $upgraded = ChainSettings::withoutBlockfrost($option);
 
-        Blockfrost::useProjectIds('mainnet_test', 'preprod_test');
+        $this->assertSame($expected, $upgraded);
+        $this->assertNull(ChainSettings::withoutBlockfrost($upgraded));
+    }
 
-        $this->assertSame('blockfrost', ChainSettings::current()->provider());
-        $this->assertTrue(Blockfrost::isReady('mainnet'));
-        $this->assertTrue(Blockfrost::isReady('testnet'));
+    /** @return array<string, array{array<string, mixed>|null, array<string, string>}> */
+    public function for_project_ids_handed_over(): array
+    {
+        return [
+            'nothing saved' => [null, ['mainnet' => '', 'testnet' => '']],
+            'only project ids saved' => [
+                $this->blockfrost(['mainnet' => 'mainnetOld', 'testnet' => 'preprodOld'], 'blockfrost'),
+                ['mainnet' => '', 'testnet' => ''],
+            ],
+            'a demeter site' => [
+                $this->demeter('preprod', ''),
+                self::DEMETER_KEYS + ['testnet' => self::DEMETER_KEYS['preprod']],
+            ],
+        ];
+    }
+
+    /**
+     * Extensions such as ISPO 1.11.7 still hand core Blockfrost Project IDs before they check readiness.
+     *
+     * @dataProvider for_project_ids_handed_over
+     * @param array<string, mixed>|null $option
+     * @param array<string, string>     $apiKeys
+     */
+    public function test_project_ids_handed_over_change_nothing(?array $option, array $apiKeys): void
+    {
+        if (null === $option) {
+            delete_option(Admin::OPTION_KEY);
+        } else {
+            update_option(Admin::OPTION_KEY, $option);
+        }
+
+        $before = $this->readThroughBlockfrost();
+
+        Blockfrost::useProjectIds('mainnetX', 'preprodX');
+
+        $after = $this->readThroughBlockfrost();
+
+        $this->assertSame($before, $after);
+
+        foreach (['mainnet', 'testnet'] as $network) {
+            $this->assertSame($apiKeys[$network], $after[$network]['apiKey'], $network);
+            $this->assertSame('' !== $apiKeys[$network], $after[$network]['ready'], $network);
+            $this->assertSame('' === $apiKeys[$network] ? [] : ['dmtr-api-key'], $after[$network]['sent'], $network);
+        }
+    }
+
+    /**
+     * What Blockfrost reports and sends for each side, with every request recorded.
+     *
+     * @return array<string, array{apiKey: string, ready: bool, status: int, sent: string[]}>
+     */
+    private function readThroughBlockfrost(): array
+    {
+        $result = [];
+
+        foreach (['mainnet', 'testnet'] as $network) {
+            $sent = [];
+            $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{}')]));
+            $stack->push(Middleware::mapRequest(static function (RequestInterface $request) use (&$sent) {
+                $sent[] = $request->hasHeader('dmtr-api-key') ? 'dmtr-api-key' : $request->getUri()->getHost();
+
+                return $request;
+            }));
+            ChainSettings::useHandler($stack);
+
+            $blockfrost = new Blockfrost($network, new Logger('blockfrost'));
+            $blockfrost->blocksLatest();
+
+            $result[$network] = [
+                'apiKey' => Blockfrost::getProjectId($network),
+                'ready' => Blockfrost::isReady($network),
+                'status' => $blockfrost->lastStatus(),
+                'sent' => $sent,
+            ];
+        }
+
+        return $result;
     }
 }

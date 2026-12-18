@@ -40,9 +40,8 @@ class Admin extends AbstractAdmin
 
         add_action('tgmpa_register', [$this, 'recommendPlugins']);
         add_action('init', function () {
-            $this->chainProviderFields();
+            $this->testnetNetworkFields();
             $this->demeterFields();
-            $this->blockfrostFields();
             $this->googleRecaptchaFields();
             $this->poolDelegationFields();
             $this->paymentAddressFields();
@@ -55,35 +54,20 @@ class Admin extends AbstractAdmin
     }
 
     /**
-     * Neither select has a default: ThemePlate stores and reads a field's default in place of an empty
-     * value, and an unset Chain Provider is how upgraded sites keep Blockfrost.
+     * The select has no default: ThemePlate stores and reads a field's default in place of an empty value,
+     * and an unset Testnet Network falls back to the single saved Demeter testnet API Key.
      */
-    private function chainProviderFields(): void
+    private function testnetNetworkFields(): void
     {
-        $this->optionFields(__('Chain Provider', 'cardanopress'), [
+        $this->optionFields(__('Testnet Network', 'cardanopress'), [
             'data_prefix' => 'chain_',
-            'description' => __('Where CardanoPress reads the Cardano blockchain.', 'cardanopress'),
+            'description' => __(
+                'The Network that testnet wallets query. When unset, the Network of the single saved Demeter testnet API Key is used.', // phpcs:ignore Generic.Files.LineLength.TooLong
+                'cardanopress'
+            ),
             'context' => 'side',
             'fields' => [
-                'provider' => [
-                    'title' => __('Chain Provider', 'cardanopress'),
-                    'description' => __(
-                        'When unset, a site with a Blockfrost Project ID uses Blockfrost, and any other site uses Demeter.', // phpcs:ignore Generic.Files.LineLength.TooLong
-                        'cardanopress'
-                    ),
-                    'type' => 'select',
-                    'options' => [
-                        'blockfrost' => 'Blockfrost',
-                        'demeter' => 'Demeter',
-                    ],
-                    'none' => true,
-                ],
                 'testnet' => [
-                    'title' => __('Testnet Network', 'cardanopress'),
-                    'description' => __(
-                        'The Network that testnet wallets query. When unset on Demeter, the Network of the single saved Demeter testnet API Key is used.', // phpcs:ignore Generic.Files.LineLength.TooLong
-                        'cardanopress'
-                    ),
                     'type' => 'select',
                     'options' => [
                         'preprod' => 'Preprod',
@@ -100,7 +84,7 @@ class Admin extends AbstractAdmin
         $this->optionFields(__('Demeter API Keys', 'cardanopress'), [
             'data_prefix' => 'demeter_',
             'description' => __(
-                'Used while the Chain Provider is Demeter. Each key reads the Network it was created for.',
+                'CardanoPress reads the Cardano blockchain through Demeter. Each key reads the Network it was created for.', // phpcs:ignore Generic.Files.LineLength.TooLong
                 'cardanopress'
             ),
             'context' => 'side',
@@ -123,35 +107,6 @@ class Admin extends AbstractAdmin
                         ],
                         'preview' => [
                             'title' => __('Preview', 'cardanopress'),
-                            'type' => 'text',
-                        ],
-                    ],
-                ],
-            ],
-        ]);
-    }
-
-    private function blockfrostFields(): void
-    {
-        $this->optionFields(__('Blockfrost Project ID', 'cardanopress'), [
-            'data_prefix' => 'blockfrost_',
-            'description' => __('Used while the Chain Provider is Blockfrost.', 'cardanopress'),
-            'context' => 'side',
-            'fields' => [
-                'project_id' => [
-                    'type' => 'group',
-                    'default' => [
-                        'mainnet' => '',
-                        'testnet' => '',
-                    ],
-                    'fields' => [
-                        'mainnet' => [
-                            'title' => __('Mainnet', 'cardanopress'),
-                            'type' => 'text',
-                        ],
-                        'testnet' => [
-                            'title' => __('Testnet', 'cardanopress'),
-                            'description' => __('For networks preview and preprod', 'cardanopress'),
                             'type' => 'text',
                         ],
                     ],

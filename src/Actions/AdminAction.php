@@ -24,6 +24,27 @@ class AdminAction implements HookInterface
     /** @var array<string, array<string, mixed>>|null Pool data the page-load check is saving, only while it saves. */
     private ?array $checkedPoolData = null;
 
+    /** Whether the write in progress skips the settings-save checks. */
+    private static bool $skipChecks = false;
+
+    /**
+     * Stores the settings without the pool lookup and the API Key check that a settings save runs, so the
+     * write sends no chain request.
+     *
+     * @param array<string, mixed> $value
+     */
+    public static function saveWithoutChecks(array $value): void
+    {
+        $skipping = self::$skipChecks;
+        self::$skipChecks = true;
+
+        try {
+            update_option(Admin::OPTION_KEY, $value);
+        } finally {
+            self::$skipChecks = $skipping;
+        }
+    }
+
     public function setupHooks(): void
     {
         add_filter('pre_update_option_' . Admin::OPTION_KEY, [$this, 'savePoolDetails'], 10, 2);
@@ -47,6 +68,10 @@ class AdminAction implements HookInterface
      */
     public function checkApiKeys($oldValue, $newValue): void
     {
+        if (self::$skipChecks) {
+            return;
+        }
+
         $userId = get_current_user_id();
         $changed = $this->changedApiKeys($oldValue, $newValue);
 
@@ -56,8 +81,8 @@ class AdminAction implements HookInterface
 
         $warnings = [];
 
-        foreach ($changed as [$provider, $network, $apiKey]) {
-            $warning = $this->checkApiKey($provider, $network, $apiKey);
+        foreach ($changed as $network => $apiKey) {
+            $warning = $this->checkApiKey($network, $apiKey);
 
             if ('' !== $warning) {
                 $warnings[] = $warning;
@@ -75,42 +100,31 @@ class AdminAction implements HookInterface
     /**
      * @param mixed $oldValue
      * @param mixed $newValue
-     * @return array<int, array{string, string, string}> Provider, Network and API Key of each changed key.
+     * @return array<string, string> The changed Demeter API Keys, by Network.
      */
     private function changedApiKeys($oldValue, $newValue): array
     {
-        $fields = [
-            'blockfrost' => [
-                'blockfrost_project_id',
-                ['mainnet' => 'mainnet', 'testnet' => ChainSettings::fromOption($newValue)->network('testnet')],
-            ],
-            'demeter' => ['demeter_api_key', ['mainnet' => 'mainnet', 'preprod' => 'preprod', 'preview' => 'preview']],
-        ];
+        $key = 'demeter_api_key';
+        $old = is_array($oldValue) && is_array($oldValue[$key] ?? null) ? $oldValue[$key] : [];
+        $new = is_array($newValue) && is_array($newValue[$key] ?? null) ? $newValue[$key] : [];
         $changed = [];
 
-        foreach ($fields as $provider => [$key, $networks]) {
-            $old = is_array($oldValue) && is_array($oldValue[$key] ?? null) ? $oldValue[$key] : [];
-            $new = is_array($newValue) && is_array($newValue[$key] ?? null) ? $newValue[$key] : [];
+        foreach (array_keys(self::NETWORK_MAGIC) as $network) {
+            $apiKey = $new[$network] ?? '';
 
-            foreach ($networks as $field => $network) {
-                $apiKey = $new[$field] ?? '';
-
-                if ('' !== $network && is_string($apiKey) && '' !== $apiKey && $apiKey !== ($old[$field] ?? '')) {
-                    $changed[] = [$provider, $network, $apiKey];
-                }
+            if (is_string($apiKey) && '' !== $apiKey && $apiKey !== ($old[$network] ?? '')) {
+                $changed[$network] = $apiKey;
             }
         }
 
         return $changed;
     }
 
-    private function checkApiKey(string $provider, string $network, string $apiKey): string
+    private function checkApiKey(string $network, string $apiKey): string
     {
-        $response = ChainSettings::keyClient($provider, $network, $apiKey, 0)
+        $response = ChainSettings::keyClient('demeter', $network, $apiKey, 0)
             ->request('GET', 'genesis', ['timeout' => 3, 'connect_timeout' => 3]);
-        $subject = 'demeter' === $provider
-            ? __('Demeter API Key', 'cardanopress')
-            : __('Blockfrost Project ID', 'cardanopress');
+        $subject = __('Demeter API Key', 'cardanopress');
         $magic = $response['data']['network_magic'] ?? null;
 
         if (200 === $response['status_code'] && is_int($magic)) {
@@ -145,6 +159,10 @@ class AdminAction implements HookInterface
      */
     public function savePoolDetails($newValue, $oldValue)
     {
+        if (self::$skipChecks) {
+            return $newValue;
+        }
+
         // The page-load check's own save: keep the pool data it just looked up.
         if (null !== $this->checkedPoolData) {
             $newValue['delegation_pool_data'] = $this->checkedPoolData;

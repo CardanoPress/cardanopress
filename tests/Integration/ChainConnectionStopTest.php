@@ -45,7 +45,6 @@ class ChainConnectionStopTest extends WP_UnitTestCase
         $this->loadDependencies();
 
         update_option(Admin::OPTION_KEY, [
-            'chain_provider' => 'demeter',
             'chain_testnet' => 'preprod',
             'demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey', 'preprod' => 'blockfrostPreprodKey'],
         ]);
@@ -184,7 +183,7 @@ class ChainConnectionStopTest extends WP_UnitTestCase
         $this->blockfrost('testnet')->getEpochsLatest();
 
         $mainnet = $this->blockfrost('mainnet');
-        $checked = ChainSettings::keyClient('blockfrost', 'preview', 'previewOtherKey', 0)->request('GET', 'genesis');
+        $checked = ChainSettings::keyClient('demeter', 'preview', 'previewOtherKey', 0)->request('GET', 'genesis');
 
         $this->assertSame([], $mainnet->getEpochsLatest());
         $this->assertSame(500, $mainnet->lastStatus());

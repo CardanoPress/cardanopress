@@ -20,26 +20,16 @@ use Tests\LoadDependencies;
 use WP_UnitTestCase;
 
 /**
- * Requests through ChainSettings::client(), answered by a MockHandler, for each Chain Provider.
+ * Requests through ChainSettings::client(), answered by a MockHandler.
  */
 class ChainClientProviderTest extends WP_UnitTestCase
 {
     use LoadDependencies;
 
-    private const KEYS = [
-        'blockfrost' => ['mainnet' => 'mainnetProjectKey', 'testnet' => 'preprodProjectKey'],
-        'demeter' => ['mainnet' => 'blockfrostMainnetKey', 'testnet' => 'blockfrostPreprodKey'],
-    ];
+    private const KEYS = ['mainnet' => 'blockfrostMainnetKey', 'testnet' => 'blockfrostPreprodKey'];
     private const HOSTS = [
-        'blockfrost' => ['mainnet' => 'cardano-mainnet.blockfrost.io', 'testnet' => 'cardano-preprod.blockfrost.io'],
-        'demeter' => [
-            'mainnet' => 'cardano-mainnet.blockfrost-m1.dmtr.host',
-            'testnet' => 'cardano-preprod.blockfrost-m1.dmtr.host',
-        ],
-    ];
-    private const HEADERS = [
-        'blockfrost' => 'project_id',
-        'demeter' => 'dmtr-api-key',
+        'mainnet' => 'cardano-mainnet.blockfrost-m1.dmtr.host',
+        'testnet' => 'cardano-preprod.blockfrost-m1.dmtr.host',
     ];
     private const POOL_ID = 'pool1pu5jlj4q9w9jlxeu370a3c9myx47md5j5m2str0naunn2q3lkdy';
 
@@ -56,23 +46,23 @@ class ChainClientProviderTest extends WP_UnitTestCase
         $this->log = new TestHandler();
     }
 
-    /** @return array<string, mixed> */
-    private function option(string $provider): array
+    /**
+     * Demeter API Keys, saved beside a Blockfrost Chain Provider and Project IDs that are ignored.
+     *
+     * @return array<string, mixed>
+     */
+    private function option(): array
     {
-        $keys = self::KEYS[$provider];
-
-        if ('blockfrost' === $provider) {
-            return ['blockfrost_project_id' => $keys];
-        }
-
         return [
+            'chain_provider' => 'blockfrost',
             'chain_testnet' => 'preprod',
-            'demeter_api_key' => ['mainnet' => $keys['mainnet'], 'preprod' => $keys['testnet']],
+            'blockfrost_project_id' => ['mainnet' => 'mainnetProjectKey', 'testnet' => 'preprodProjectKey'],
+            'demeter_api_key' => ['mainnet' => self::KEYS['mainnet'], 'preprod' => self::KEYS['testnet']],
         ];
     }
 
     /** @param Response[] $responses */
-    private function blockfrost(string $provider, string $network, array $responses, int $maxRetries = 0): Blockfrost
+    private function blockfrost(string $network, array $responses, int $maxRetries = 0): Blockfrost
     {
         // A bare stack: the client's own stack turns errors into exceptions after its retry middleware.
         $stack = new HandlerStack(new MockHandler($responses));
@@ -84,9 +74,7 @@ class ChainClientProviderTest extends WP_UnitTestCase
         }));
 
         $blockfrost = new Blockfrost($network, new Logger('blockfrost', [$this->log]));
-        $blockfrost->setClient(
-            ChainSettings::fromOption($this->option($provider))->client($network, $stack, $maxRetries)
-        );
+        $blockfrost->setClient(ChainSettings::fromOption($this->option())->client($network, $stack, $maxRetries));
 
         return $blockfrost;
     }
@@ -98,57 +86,44 @@ class ChainClientProviderTest extends WP_UnitTestCase
         return $this->history[$index];
     }
 
-    private function assertLogHoldsNoApiKey(string $provider): void
+    private function assertLogHoldsNoApiKey(): void
     {
         $this->assertNotEmpty($this->log->getRecords());
 
         foreach ($this->log->getRecords() as $record) {
-            foreach (self::KEYS[$provider] as $key) {
+            foreach (self::KEYS as $key) {
                 $this->assertStringNotContainsString($key, (string) json_encode($record));
             }
         }
     }
 
-    /** @return array<string, array{string, string}> */
-    public function for_provider_and_network(): array
+    /** @return array<string, array{string}> */
+    public function for_network(): array
     {
         return [
-            'blockfrost mainnet' => ['blockfrost', 'mainnet'],
-            'blockfrost testnet' => ['blockfrost', 'testnet'],
-            'demeter mainnet' => ['demeter', 'mainnet'],
-            'demeter testnet' => ['demeter', 'testnet'],
+            'mainnet' => ['mainnet'],
+            'testnet' => ['testnet'],
         ];
     }
 
-    /** @dataProvider for_provider_and_network */
-    public function test_request_goes_to_the_network_with_its_api_key(string $provider, string $network): void
+    /** @dataProvider for_network */
+    public function test_request_goes_to_demeter_with_the_api_key_of_the_network(string $network): void
     {
-        $this->blockfrost($provider, $network, [new Response(200, [], '{"epoch": 500}')])->getEpochsLatest();
+        $this->blockfrost($network, [new Response(200, [], '{"epoch": 500}')])->getEpochsLatest();
 
         $request = $this->request();
-        $other = 'blockfrost' === $provider ? 'demeter' : 'blockfrost';
 
-        $this->assertSame(self::HOSTS[$provider][$network], $request->getUri()->getHost());
+        $this->assertSame(self::HOSTS[$network], $request->getUri()->getHost());
         $this->assertSame('/api/v0/epochs/latest', $request->getUri()->getPath());
-        $this->assertSame(self::KEYS[$provider][$network], $request->getHeaderLine(self::HEADERS[$provider]));
-        $this->assertFalse($request->hasHeader(self::HEADERS[$other]));
+        $this->assertSame(self::KEYS[$network], $request->getHeaderLine('dmtr-api-key'));
+        $this->assertFalse($request->hasHeader('project_id'));
     }
 
-    /** @return array<string, array{string}> */
-    public function for_provider(): array
-    {
-        return [
-            'blockfrost' => ['blockfrost'],
-            'demeter' => ['demeter'],
-        ];
-    }
-
-    /** @dataProvider for_provider */
-    public function test_a_success_reaches_the_caller(string $provider): void
+    public function test_a_success_reaches_the_caller(): void
     {
         $body = ['pool_id' => self::POOL_ID, 'live_stake' => '6900000000', 'live_delegators' => 127];
 
-        $info = $this->blockfrost($provider, 'mainnet', [new Response(200, [], (string) json_encode($body))])
+        $info = $this->blockfrost('mainnet', [new Response(200, [], (string) json_encode($body))])
             ->getPoolInfo(self::POOL_ID);
 
         $this->assertSame($body, $info);
@@ -157,36 +132,29 @@ class ChainClientProviderTest extends WP_UnitTestCase
     /** An invalid key gets a 401 with an empty body. */
     public function test_an_empty_unauthorized_response(): void
     {
-        foreach (array_keys(self::KEYS) as $provider) {
-            $blockfrost = $this->blockfrost($provider, 'mainnet', [new Response(401, [], '')]);
+        $blockfrost = $this->blockfrost('mainnet', [new Response(401, [], '')]);
 
-            $this->assertSame([], $blockfrost->getPoolInfo(self::POOL_ID), $provider);
-            $this->assertSame(401, $blockfrost->lastStatus(), $provider);
-            $this->assertSame('HTTP 401 Unauthorized', $blockfrost->getResponse('error'), $provider);
-            $this->assertLogHoldsNoApiKey($provider);
-        }
+        $this->assertSame([], $blockfrost->getPoolInfo(self::POOL_ID));
+        $this->assertSame(401, $blockfrost->lastStatus());
+        $this->assertSame('HTTP 401 Unauthorized', $blockfrost->getResponse('error'));
+        $this->assertLogHoldsNoApiKey();
     }
 
     /** A rate limit comes without a body or a Retry-After header. */
     public function test_an_empty_rate_limit_without_retries(): void
     {
-        foreach (array_keys(self::KEYS) as $provider) {
-            $this->history = [];
-            $blockfrost = $this->blockfrost($provider, 'mainnet', [new Response(429, [], '')]);
+        $blockfrost = $this->blockfrost('mainnet', [new Response(429, [], '')]);
 
-            $this->assertSame([], $blockfrost->getPoolInfo(self::POOL_ID), $provider);
-            $this->assertSame(429, $blockfrost->lastStatus(), $provider);
-            $this->assertCount(1, $this->history, $provider);
-            $this->assertLogHoldsNoApiKey($provider);
-        }
+        $this->assertSame([], $blockfrost->getPoolInfo(self::POOL_ID));
+        $this->assertSame(429, $blockfrost->lastStatus());
+        $this->assertCount(1, $this->history);
+        $this->assertLogHoldsNoApiKey();
     }
 
-    /** @dataProvider for_provider */
-    public function test_an_empty_rate_limit_is_retried(string $provider): void
+    public function test_an_empty_rate_limit_is_retried(): void
     {
         $body = ['pool_id' => self::POOL_ID];
         $blockfrost = $this->blockfrost(
-            $provider,
             'mainnet',
             [new Response(429, [], ''), new Response(200, [], (string) json_encode($body))],
             1
@@ -196,11 +164,10 @@ class ChainClientProviderTest extends WP_UnitTestCase
         $this->assertCount(2, $this->history);
     }
 
-    /** @dataProvider for_provider */
-    public function test_a_side_without_an_api_key_sends_nothing(string $provider): void
+    public function test_a_side_without_a_demeter_api_key_sends_nothing(): void
     {
-        $option = $this->option($provider);
-        unset($option['blockfrost_project_id']['testnet'], $option['demeter_api_key']['preprod']);
+        $option = $this->option();
+        unset($option['demeter_api_key']['preprod']);
         update_option(Admin::OPTION_KEY, $option);
 
         $blockfrost = new Blockfrost('testnet', new Logger('blockfrost', [$this->log]));
