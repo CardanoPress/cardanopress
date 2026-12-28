@@ -122,8 +122,8 @@ class CoreAction implements HookInterface
             $user->for_site($user->get_site_id());
         }
 
-        $unbacked = $this->syncAssetRoles($stakeAddress, $userProfile, $blockfrost);
-        $this->syncDelegationRole($stakeAddress, $queryNetwork, $userProfile, $blockfrost, $unbacked);
+        $assetsUnmet = $this->syncAssetRoles($stakeAddress, $userProfile, $blockfrost);
+        $this->syncDelegationRole($stakeAddress, $queryNetwork, $userProfile, $blockfrost, $assetsUnmet);
     }
 
     public function scheduleRecheck(): void
@@ -509,13 +509,13 @@ class CoreAction implements HookInterface
         $this->syncDelegationRole($stakeAddress, $queryNetwork, $userProfile, $blockfrost, false);
     }
 
-    /** @param bool $unbacked What syncAssetRoles() returned for the user in the same check. */
+    /** @param bool $assetsUnmet What syncAssetRoles() returned for the user in the same check. */
     protected function syncDelegationRole(
         string $stakeAddress,
         string $queryNetwork,
         Profile $userProfile,
         Blockfrost $blockfrost,
-        bool $unbacked
+        bool $assetsUnmet
     ): void {
         $userProfile->saveAccountInfo($blockfrost->getAccountDetails($stakeAddress));
 
@@ -574,7 +574,7 @@ class CoreAction implements HookInterface
             $queryNetwork,
             $userProfile,
             $backed ? [$customRole] : [],
-            $shared && ! $unbacked ? [] : [$customRole],
+            $shared && ! $assetsUnmet ? [] : [$customRole],
             $complete
         );
     }

@@ -188,12 +188,15 @@ class SharedRoleTest extends WP_UnitTestCase
         $this->save(['asset_access' => [['id' => self::POLICY_ID, 'role' => $role]], 'ua_additional_role' => $role]);
     }
 
-    /** A subscriber with a connected wallet of their own. */
+    private function stakeOf(int $userId): string
+    {
+        return 'stake1user' . $userId;
+    }
+
     private function connectedUser(string $meets, string $start, string $role = 'editor'): int
     {
         $user = new WP_User(self::factory()->user->create(['role' => 'subscriber']));
-        $stake = 'stake1user' . $user->ID;
-        $this->wallets[$stake] = $meets;
+        $this->wallets[$this->stakeOf($user->ID)] = $meets;
 
         if (self::NOT_HELD !== $start) {
             $user->add_role($role);
@@ -206,7 +209,7 @@ class SharedRoleTest extends WP_UnitTestCase
 
         update_user_meta($user->ID, 'cardanopress_connected_network', 'mainnet');
         update_user_meta($user->ID, 'cardanopress_connected_wallet', 'addr1test');
-        update_user_meta($user->ID, 'cardanopress_connected_stake', $stake);
+        update_user_meta($user->ID, 'cardanopress_connected_stake', $this->stakeOf($user->ID));
 
         return $user->ID;
     }
@@ -388,7 +391,7 @@ class SharedRoleTest extends WP_UnitTestCase
     private function call(string $method, int $userId, string $network = 'mainnet'): void
     {
         $this->changes = [];
-        $stake = 'stake1user' . $userId;
+        $stake = $this->stakeOf($userId);
         $profile = new Profile(new WP_User($userId));
 
         if (self::ASSETS_CALL === $method) {
@@ -489,7 +492,7 @@ class SharedRoleTest extends WP_UnitTestCase
         $errors = array_column($this->errors->getRecords(), 'message');
         $this->assertSame(['Stopped between the halves.'], $errors);
 
-        $path = '/accounts/stake1user' . $userId . '/';
+        $path = '/accounts/' . $this->stakeOf($userId) . '/';
         $read = array_filter($this->requests, static fn (string $request) => false !== strpos($request, $path));
         $this->assertCount(1, $read);
         $this->assertStringEndsWith('/addresses/assets', (string) reset($read));
@@ -524,13 +527,15 @@ class SharedRoleTest extends WP_UnitTestCase
     ): void {
         $first = $this->connectedUser(self::NEITHER, self::HELD);
         $second = $this->connectedUser($meets, $start);
+        // The longest ago checked goes first.
+        update_user_meta($first, CoreAction::CHECKED_META, 1);
+        update_user_meta($second, CoreAction::CHECKED_META, 2);
         $this->interruptNextCheck($first);
         $this->changes = [];
 
         do_action(CoreAction::RECHECK_HOOK);
 
-        // The second user's requests would come first if they were checked first.
-        $this->assertStringContainsString('stake1user' . $first . '/', $this->requests[0]);
+        $this->assertStringContainsString('/' . $this->stakeOf($first) . '/', $this->requests[0]);
         $this->assertStoppedBetweenTheHalves($first);
         $this->assertHasRole(true, $first);
         $this->assertOutcome($outcome, $start, $second);
