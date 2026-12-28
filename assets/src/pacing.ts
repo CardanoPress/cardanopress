@@ -1,4 +1,4 @@
-// The gateway's rate limit is not published. These stay under the lowest burst and refill measured on it.
+// The gateway's rate limit is not published. These ask for less, and more slowly, than the lowest limit measured on it.
 const ALLOWANCE = 30
 const REFILL_MS = 1500
 
@@ -22,6 +22,10 @@ const reservedSquare = (image: HTMLImageElement): HTMLElement | null => {
     return wrapper && 'absolute' === getComputedStyle(wrapper).position ? square : null
 }
 
+/** Whether removing its `src` stops the image's request; one with other sources would load anyway. */
+const canBeHeld = (image: HTMLImageElement): boolean =>
+    'lazy' === image.loading && !image.complete && !image.matches('[srcset], picture > img')
+
 /** Pixels between the box and the screen, above or below; 0 on the screen and for a box that is not rendered. */
 const distanceFromScreen = (box: Element): number => {
     const { top, bottom } = box.getBoundingClientRect()
@@ -36,18 +40,18 @@ const paceCollectionImages = (gateway: string) => {
     const line = new Set<Element>()
     let allowance = ALLOWANCE
     let refilledAt = performance.now()
-    let nextRelease = 0
+    let releaseTimer = 0
 
     const releaseLine = () => {
         const now = performance.now()
 
         allowance = Math.min(ALLOWANCE, allowance + (now - refilledAt) / REFILL_MS)
         refilledAt = now
-        clearTimeout(nextRelease)
+        clearTimeout(releaseTimer)
 
         for (const square of line) {
             if (allowance < 1) {
-                nextRelease = window.setTimeout(releaseLine, (1 - allowance) * REFILL_MS)
+                releaseTimer = window.setTimeout(releaseLine, (1 - allowance) * REFILL_MS)
 
                 return
             }
@@ -109,7 +113,7 @@ const paceCollectionImages = (gateway: string) => {
 
         const distance = distanceFromScreen(square)
 
-        if ('lazy' === image.loading && !image.complete && distance > NEAR_PX && !squares.has(square)) {
+        if (canBeHeld(image) && distance > NEAR_PX && !squares.has(square)) {
             squares.add(square)
             holdable.push({ image, square, distance })
         } else {
@@ -120,10 +124,10 @@ const paceCollectionImages = (gateway: string) => {
     // The browser may have started the nearest ones already, so they stay with it while the allowance lasts.
     holdable.sort((a, b) => a.distance - b.distance)
 
-    const left = Math.min(allowance, holdable.filter(({ distance }) => distance <= PRELOAD_PX).length)
+    const leftToBrowser = Math.min(allowance, holdable.filter(({ distance }) => distance <= PRELOAD_PX).length)
 
-    allowance -= left
-    holdable.slice(left).forEach(({ image, square }) => hold(image, square))
+    allowance -= leftToBrowser
+    holdable.slice(leftToBrowser).forEach(({ image, square }) => hold(image, square))
 }
 
 const gateway = window.cardanoPress?.pacedGateway

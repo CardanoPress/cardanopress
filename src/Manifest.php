@@ -74,7 +74,7 @@ class Manifest extends AbstractManifest
         ];
 
         wp_localize_script(self::HANDLE_PREFIX . 'script', 'cardanoPress', $data);
-        $this->printPacingFirst();
+        $this->orderPacingFirst();
         wp_register_script(self::HANDLE_PREFIX . 'compatibility', false);
 
         $compatibility = Compatibility::getInstance();
@@ -99,9 +99,9 @@ class Manifest extends AbstractManifest
 
     /**
      * The browser runs modules in print order, and the main script first waits for the wallet code it imports.
-     * So the main script depends on the pacing script, not the other way around as every entry is registered.
+     * The framework registers every other entry as depending on the main script; this reverses that for pacing.
      */
-    private function printPacingFirst(): void
+    private function orderPacingFirst(): void
     {
         $main = wp_scripts()->query(self::HANDLE_PREFIX . 'script');
         $pacing = wp_scripts()->query(self::HANDLE_PREFIX . 'pacing');
