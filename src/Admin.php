@@ -320,6 +320,45 @@ class Admin extends AbstractAdmin
         ]);
     }
 
+    /**
+     * The roles a setting names that are missing from the selectable ones. Without its saved role in the list,
+     * a single choice shows the first role, and the next save stores that one.
+     *
+     * @param mixed[] $saved
+     * @return array<string, string>
+     */
+    private function missingRoles(array $saved): array
+    {
+        $registered = wp_roles()->role_names;
+        $missing = [];
+
+        foreach ($saved as $role) {
+            if (! is_string($role) || '' === $role || isset($this->roles[$role])) {
+                continue;
+            }
+
+            $missing[$role] = isset($registered[$role])
+                /* translators: %s: the name of a role that is still on the site but not selectable */
+                ? sprintf(__('%s (no longer offered)', 'cardanopress'), $registered[$role])
+                /* translators: %s: the name of a role that was removed from the site */
+                : sprintf(__('%s (no longer registered)', 'cardanopress'), $role);
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Read past getOption(), which would keep the values of this early read for the whole request.
+     *
+     * @return mixed[]
+     */
+    private function savedValues(string $key): array
+    {
+        $options = (array) get_option(self::OPTION_KEY, []);
+
+        return (array) ($options[$key] ?? []);
+    }
+
     private function userAccessFields(): void
     {
         $this->optionFields(__('Delegation User Access', 'cardanopress'), [
@@ -351,7 +390,7 @@ class Admin extends AbstractAdmin
                     'type' => 'select',
                     'title' => __('Additional Role', 'cardanopress'),
                     'description' => __('Role that is assigned for meeting required delegation.', 'cardanopress'),
-                    'options' => $this->roles,
+                    'options' => $this->roles + $this->missingRoles($this->savedValues('ua_additional_role')),
                 ],
             ],
         ]);
@@ -388,7 +427,9 @@ class Admin extends AbstractAdmin
                             'type' => 'select',
                             'description' => __('Role to assign a user based token access.', 'cardanopress'),
                             'title' => __('Additional Role', 'cardanopress'),
-                            'options' => $this->roles,
+                            'options' => $this->roles + $this->missingRoles(
+                                array_column($this->savedValues('asset_access'), 'role')
+                            ),
                         ],
                     ],
                 ],
@@ -406,7 +447,8 @@ class Admin extends AbstractAdmin
                 'roles' => [
                     'type' => 'select',
                     'default' => [],
-                    'options' => $this->roles,
+                    // The box shows only four rows, so the missing roles come first.
+                    'options' => $this->missingRoles($this->savedValues('managed_roles')) + $this->roles,
                     'multiple' => true,
                 ],
             ],
