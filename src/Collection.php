@@ -105,6 +105,15 @@ class Collection
         return $image;
     }
 
+    /**
+     * The gateway base whose image requests the front end spaces out: the shipped default, which is rate-limited,
+     * or an empty string when the site uses a gateway of its own.
+     */
+    public static function pacedGateway(): string
+    {
+        return self::ASSETS_URL === self::ipfsGateway() ? self::ASSETS_URL : '';
+    }
+
     public function grabHandle(): string
     {
         $data = $this->data;

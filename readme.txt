@@ -127,6 +127,8 @@ We've also taking into account page builders and created short codes for all the
 
 NFT images stored on IPFS are shown through Filebase's public gateway, `https://ipfs.filebase.io/ipfs`, by default. It is an interim default meant for light use and it is rate-limited, so sites that show many images should use a gateway of their own.
 
+To stay within that limit, the images of a large collection are requested a few at a time on the default gateway, so they appear gradually as visitors scroll. A gateway of your own is not held back.
+
 Return the gateway's path-style base, ending in `/ipfs`, from the `cardanopress_ipfs_gateway` filter:
 
     add_filter('cardanopress_ipfs_gateway', function () {

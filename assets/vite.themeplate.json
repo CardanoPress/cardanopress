@@ -8,6 +8,7 @@
   },
   "entryNames": {
     "script": "src/main.ts",
+    "pacing": "src/pacing.ts",
     "style": "src/main.css",
     "notification": "src/notification.ts",
     "delegation": "src/delegation.ts",
@@ -16,6 +17,7 @@
   },
   "entries": [
     "src/main.ts",
+    "src/pacing.ts",
     "src/main.css",
     "src/notification.ts",
     "src/delegation.ts",

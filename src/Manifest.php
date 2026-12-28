@@ -8,6 +8,7 @@
 namespace PBWebDev\CardanoPress;
 
 use CardanoPress\Foundation\AbstractManifest;
+use _WP_Dependency;
 
 class Manifest extends AbstractManifest
 {
@@ -69,9 +70,11 @@ class Manifest extends AbstractManifest
             '_nonce' => wp_create_nonce(self::HANDLE_PREFIX . 'actions'),
             'logged' => is_user_logged_in(),
             'version' => Application::getInstance()->getData('Version'),
+            'pacedGateway' => Collection::pacedGateway(),
         ];
 
         wp_localize_script(self::HANDLE_PREFIX . 'script', 'cardanoPress', $data);
+        $this->printPacingFirst();
         wp_register_script(self::HANDLE_PREFIX . 'compatibility', false);
 
         $compatibility = Compatibility::getInstance();
@@ -92,6 +95,23 @@ class Manifest extends AbstractManifest
                 json_encode(array_map([$compatibility, 'message'], $issues))
             )
         );
+    }
+
+    /**
+     * The browser runs modules in print order, and the main script first waits for the wallet code it imports.
+     * So the main script depends on the pacing script, not the other way around as every entry is registered.
+     */
+    private function printPacingFirst(): void
+    {
+        $main = wp_scripts()->query(self::HANDLE_PREFIX . 'script');
+        $pacing = wp_scripts()->query(self::HANDLE_PREFIX . 'pacing');
+
+        if (! $main instanceof _WP_Dependency || ! $pacing instanceof _WP_Dependency) {
+            return;
+        }
+
+        $pacing->deps = array_diff($pacing->deps, [$main->handle]);
+        $main->deps[] = $pacing->handle;
     }
 
     public static function injectDataProvider(): void
