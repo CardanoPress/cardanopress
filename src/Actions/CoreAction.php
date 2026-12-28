@@ -326,23 +326,47 @@ class CoreAction implements HookInterface
         bool $complete
     ): void {
         if ($this->canHandleRoles($network)) {
-            $this->syncRoles($userProfile, $backed, $removable, $complete);
+            $this->syncRoles($userProfile, $backed, $removable, $complete, true);
 
             return;
         }
 
-        $this->syncRoles($userProfile, [], $removable, true);
+        $this->syncRoles($userProfile, [], $removable, true, false);
+    }
+
+    /**
+     * The role names that other plugins list in the filter `cardanopress_kept_roles`, which gets the list,
+     * empty at first, and the user being checked. Asset Access and Delegation User Access leave those roles with
+     * a user who doesn't meet them, but never give one because of it.
+     *
+     * The wallet check applies it after it has read the user's assets, and only when it is about to take a role
+     * back: at most once for the Asset Access roles, and once for the Additional Role. It doesn't apply it on a
+     * test network where roles aren't handled, to a role that no setting names any more, or to Managed Roles.
+     *
+     * @return mixed[] Whatever the callbacks listed, so compare strictly.
+     */
+    protected function keptRoles(Profile $userProfile): array
+    {
+        $kept = apply_filters('cardanopress_kept_roles', [], $userProfile->getData());
+
+        return is_array($kept) ? $kept : [];
     }
 
     /**
      * Add the backed roles. Remove the removable ones the holdings no longer back,
-     * but only after a complete and successful fetch.
+     * but only after a complete and successful fetch, and not those another plugin keeps.
      *
      * @param string[] $backed
      * @param string[] $removable
+     * @param bool $keepable Whether other plugins can keep a removable role.
      */
-    protected function syncRoles(Profile $userProfile, array $backed, array $removable, bool $complete): void
-    {
+    protected function syncRoles(
+        Profile $userProfile,
+        array $backed,
+        array $removable,
+        bool $complete,
+        bool $keepable
+    ): void {
         foreach ($backed as $role) {
             if (! $userProfile->hasRole($role)) {
                 $this->giveRole($userProfile, $role);
@@ -354,6 +378,7 @@ class CoreAction implements HookInterface
         }
 
         $protected = $this->protectedRoles();
+        $kept = $keepable ? null : [];
 
         foreach (array_unique($removable) as $role) {
             if (
@@ -365,7 +390,11 @@ class CoreAction implements HookInterface
                 continue;
             }
 
-            $userProfile->removeRole($role);
+            $kept ??= $this->keptRoles($userProfile);
+
+            if (! in_array($role, $kept, true)) {
+                $userProfile->removeRole($role);
+            }
         }
     }
 
