@@ -122,8 +122,8 @@ class CoreAction implements HookInterface
             $user->for_site($user->get_site_id());
         }
 
-        $this->checkWalletAssets($stakeAddress, $userProfile, $blockfrost);
-        $this->checkDelegationStatus($stakeAddress, $queryNetwork, $userProfile, $blockfrost);
+        $unbacked = $this->syncAssetRoles($stakeAddress, $userProfile, $blockfrost);
+        $this->syncDelegationRole($stakeAddress, $queryNetwork, $userProfile, $blockfrost, $unbacked);
     }
 
     public function scheduleRecheck(): void
@@ -403,6 +403,17 @@ class CoreAction implements HookInterface
 
     public function checkWalletAssets(string $stakeAddress, Profile $userProfile, Blockfrost $blockfrost): void
     {
+        $this->syncAssetRoles($stakeAddress, $userProfile, $blockfrost);
+    }
+
+    /**
+     * Leaves a role that delegation names too to syncDelegationRole(), so that one check never takes it
+     * back here only to give it again there.
+     *
+     * @return bool Whether the assets give no reason to keep that role.
+     */
+    protected function syncAssetRoles(string $stakeAddress, Profile $userProfile, Blockfrost $blockfrost): bool
+    {
         $assetAccess = $this->getAssetAccess();
         $assetAccessPolicyIds = array_column($assetAccess, 'id');
         $wantedPolicyIds = Collection::wantedPolicyIds($assetAccessPolicyIds);
@@ -485,6 +496,8 @@ class CoreAction implements HookInterface
 
         $userProfile->saveAssets($assets);
         $userProfile->saveHandles($handles);
+
+        return ! $this->canHandleRoles($network) || ($complete && ! in_array($uaRole, $backed, true));
     }
 
     public function checkDelegationStatus(
@@ -492,6 +505,17 @@ class CoreAction implements HookInterface
         string $queryNetwork,
         Profile $userProfile,
         Blockfrost $blockfrost
+    ): void {
+        $this->syncDelegationRole($stakeAddress, $queryNetwork, $userProfile, $blockfrost, false);
+    }
+
+    /** @param bool $unbacked What syncAssetRoles() returned for the user in the same check. */
+    protected function syncDelegationRole(
+        string $stakeAddress,
+        string $queryNetwork,
+        Profile $userProfile,
+        Blockfrost $blockfrost,
+        bool $unbacked
     ): void {
         $userProfile->saveAccountInfo($blockfrost->getAccountDetails($stakeAddress));
 
@@ -550,7 +574,7 @@ class CoreAction implements HookInterface
             $queryNetwork,
             $userProfile,
             $backed ? [$customRole] : [],
-            $shared ? [] : [$customRole],
+            $shared && ! $unbacked ? [] : [$customRole],
             $complete
         );
     }
