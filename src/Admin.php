@@ -322,7 +322,7 @@ class Admin extends AbstractAdmin
 
         unset($roles['administrator']);
 
-        // Applied on init at priority 10, so a callback has to be added before that: on init, at 9 or earlier.
+        // Applied on init at priority 10: add a callback before that, at the latest on init at priority 9.
         $selectable = apply_filters('cardanopress_selectable_roles', $roles);
 
         return is_array($selectable) ? $selectable : $roles;

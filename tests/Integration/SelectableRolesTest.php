@@ -9,6 +9,7 @@ namespace Tests\Integration;
 use CardanoPress\Dependencies\Psr\Log\NullLogger;
 use DOMDocument;
 use DOMElement;
+use DOMNodeList;
 use DOMXPath;
 use PBWebDev\CardanoPress\Admin;
 use Tests\LoadDependencies;
@@ -75,12 +76,12 @@ class SelectableRolesTest extends WP_UnitTestCase
 
         foreach (self::FIELDS as $setting => $field) {
             $offered[$setting] = [];
+            $select = sprintf("//select[@name='%s%s']", Admin::OPTION_KEY, $field);
+            $options = $form->query($select . "/option[@value!='']");
 
-            foreach (
-                $form->query(
-                    sprintf("//select[@name='%s%s']/option[@value!='']", Admin::OPTION_KEY, $field)
-                ) ?: [] as $option
-            ) {
+            $this->assertInstanceOf(DOMNodeList::class, $options);
+
+            foreach ($options as $option) {
                 $this->assertInstanceOf(DOMElement::class, $option);
 
                 $offered[$setting][$option->getAttribute('value')] = $option->textContent;
