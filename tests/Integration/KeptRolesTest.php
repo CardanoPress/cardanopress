@@ -39,6 +39,9 @@ class KeptRolesTest extends WP_UnitTestCase
     private const DELEGATION = 'Additional Role';
     private const BOTH = 'both settings';
 
+    private const TWO_RULES = 'two Asset Access rules';
+    private const ONE_EACH = 'one role in each setting';
+
     private const RECORDED = 'recorded';
     private const HELD = 'held without a record';
 
@@ -262,7 +265,7 @@ class KeptRolesTest extends WP_UnitTestCase
     {
         $cases = [];
 
-        foreach (['two Asset Access rules', 'one role in each setting'] as $named) {
+        foreach ([self::TWO_RULES, self::ONE_EACH] as $named) {
             foreach (['editor', 'author'] as $kept) {
                 foreach ([self::SIGN_IN, self::HOURLY] as $check) {
                     $cases[implode(', ', [$named, $kept . ' kept', $check])] = [$named, $kept, $check];
@@ -275,7 +278,7 @@ class KeptRolesTest extends WP_UnitTestCase
 
     private function nameEditorAndAuthor(string $named): void
     {
-        if ('two Asset Access rules' === $named) {
+        if (self::TWO_RULES === $named) {
             $this->nameRoles(['editor', 'author'], '');
         } else {
             $this->nameRoles(['editor'], 'author');
@@ -302,20 +305,21 @@ class KeptRolesTest extends WP_UnitTestCase
         return [self::SIGN_IN => [self::SIGN_IN], self::HOURLY => [self::HOURLY]];
     }
 
-    /** @dataProvider for_checks */
-    public function test_a_kept_role_the_user_lacks_is_not_given(string $check): void
+    /** @dataProvider for_one_kept_role */
+    public function test_a_kept_role_the_user_lacks_is_not_given(string $named, string $kept, string $check): void
     {
-        // The user holds only Author, so that the filter is applied.
-        $this->nameRoles(['editor', 'author'], '');
-        $userId = $this->connectedUser(['author']);
-        $this->answerFilter(static fn () => ['editor', 'contributor']);
+        // The user holds only the other role, so that the filter is applied.
+        $held = 'editor' === $kept ? 'author' : 'editor';
+        $this->nameEditorAndAuthor($named);
+        $userId = $this->connectedUser([$held]);
+        $this->answerFilter(static fn () => [$kept, 'contributor']);
 
         $this->check($userId, $check);
 
         $this->assertCount(1, $this->asked);
         $this->assertRoles([], $userId);
         $this->assertRecord([], $userId);
-        $this->assertSame(['-author'], $this->changes);
+        $this->assertSame(['-' . $held], $this->changes);
     }
 
     /** @dataProvider for_held_roles */
@@ -388,7 +392,7 @@ class KeptRolesTest extends WP_UnitTestCase
         $cases = [];
 
         foreach ($rows as $name => $row) {
-            foreach (['two Asset Access rules', 'one role in each setting'] as $named) {
+            foreach ([self::TWO_RULES, self::ONE_EACH] as $named) {
                 foreach ([self::SIGN_IN, self::HOURLY] as $check) {
                     $cases[implode(', ', [$name, $named, $check])] = [...$row, $named, $check];
                 }
