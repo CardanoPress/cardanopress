@@ -14,6 +14,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 script: './src/main.ts',
+                pacing: './src/pacing.ts',
                 style: './src/main.css',
                 notification: './src/notification.ts',
                 delegation: './src/delegation.ts',

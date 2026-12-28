@@ -66,6 +66,12 @@
       "_util-Bhdwjmsx.js"
     ]
   },
+  "src/pacing.ts": {
+    "file": "pacing-B1yQIqd0.js",
+    "name": "pacing",
+    "src": "src/pacing.ts",
+    "isEntry": true
+  },
   "src/payment.ts": {
     "file": "payment-B6_7_C84.js",
     "name": "payment",
