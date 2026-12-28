@@ -112,12 +112,12 @@ class CoreAction implements HookInterface
 
         $blockfrost = new Blockfrost($queryNetwork);
 
-        // First, so that a callback can give the role back in the same check.
+        // First, so that a callback can still give the user a role taken back here, in the same check.
         $taken = $this->takeBackUnnamedRoles($userProfile);
 
         do_action('cardanopress_wallet_status_checks', $user, $blockfrost);
 
-        // A callback may have given it back through a user object of its own, which the next save here would undo.
+        // A callback may have done so through a user object of its own, which the next role saved here would undo.
         if ($taken) {
             $user->for_site($user->get_site_id());
         }
@@ -208,7 +208,7 @@ class CoreAction implements HookInterface
     }
 
     /**
-     * The wallet check never takes these back.
+     * The roles that the role settings never take back.
      *
      * @return string[]
      */
@@ -245,12 +245,12 @@ class CoreAction implements HookInterface
         $userId = $userProfile->getData('ID');
         // Only the saved caps show a role that is not registered now, or that a callback gave through its own object.
         $had = isset((new WP_User($userId))->caps[$role]);
-        $record = ! $had || in_array($role, $this->givenRoles($userId), true);
+        $isOurs = ! $had || in_array($role, $this->givenRoles($userId), true);
 
         $userProfile->addRole($role);
 
         // Adding the role ran forgetGivenRole() and other callbacks, so the record is read again.
-        if ($record) {
+        if ($isOurs) {
             $this->saveGivenRoles($userId, array_merge($this->givenRoles($userId), [$role]));
         }
     }

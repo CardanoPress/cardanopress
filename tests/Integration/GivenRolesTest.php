@@ -190,7 +190,7 @@ class GivenRolesTest extends WP_UnitTestCase
             do_action(CoreAction::RECHECK_HOOK);
         }
 
-        $this->assertSame([], $this->errors->getRecords(), 'The hourly check logged an error.');
+        $this->assertSame([], $this->errors->getRecords(), 'The check logged an error.');
     }
 
     /** @param string[] $roles */
@@ -273,21 +273,34 @@ class GivenRolesTest extends WP_UnitTestCase
         $this->assertRoles(['subscriber'], $userId);
     }
 
-    /** @dataProvider for_checks */
-    public function test_a_given_role_is_taken_back_after_its_rule_loses_the_policy_id(string $check): void
-    {
+    /** @dataProvider for_checks_and_wallets */
+    public function test_a_given_role_is_taken_back_after_its_rule_loses_the_policy_id(
+        string $check,
+        string $network,
+        bool $readable
+    ): void {
         $userId = $this->userGivenEditorBy(self::ASSET_ACCESS);
 
         $this->save(['asset_access' => [['id' => '', 'role' => 'editor']]]);
+        $this->moveTo($userId, $network);
+        $this->readable = $readable;
         $this->check($userId, $check);
 
         $this->assertRoles(['subscriber'], $userId);
     }
 
-    /** @return array<string, array{string}> */
-    public function for_checks(): array
+    /** @return array<string, array{string, string, bool}> */
+    public function for_checks_and_wallets(): array
     {
-        return [self::SIGN_IN => [self::SIGN_IN], self::HOURLY => [self::HOURLY]];
+        $cases = [];
+
+        foreach ([self::SIGN_IN, self::HOURLY] as $check) {
+            $cases[$check] = [$check, 'mainnet', true];
+            $cases[$check . ', not readable'] = [$check, 'mainnet', false];
+            $cases[$check . ', test network'] = [$check, 'testnet', true];
+        }
+
+        return $cases;
     }
 
     /** @dataProvider for_settings_and_checks */
@@ -307,7 +320,7 @@ class GivenRolesTest extends WP_UnitTestCase
         $this->assertRoles(['subscriber'], $userId);
     }
 
-    /** The check does not run then, as before. */
+    /** Without a key for the wallet's network, the check does not run. */
     public function test_a_given_role_stays_without_an_api_key(): void
     {
         $userId = $this->userGivenEditorBy(self::ASSET_ACCESS);
@@ -393,14 +406,19 @@ class GivenRolesTest extends WP_UnitTestCase
         return ['the user passed to it' => [true], 'a user object of its own' => [false]];
     }
 
+    private function callbackGivingEditor(bool $throughPassedUser): callable
+    {
+        return static function (WP_User $user) use ($throughPassedUser): void {
+            ($throughPassedUser ? $user : new WP_User($user->ID))->add_role('editor');
+        };
+    }
+
     /** @dataProvider for_user_objects */
     public function test_another_plugin_can_give_the_taken_role_back_in_the_same_check(bool $passed): void
     {
         $userId = $this->userGivenEditorBy(self::ASSET_ACCESS);
         $this->nameRole(self::ASSET_ACCESS, 'author');
-        $giveBack = static function (WP_User $user) use ($passed): void {
-            ($passed ? $user : new WP_User($user->ID))->add_role('editor');
-        };
+        $giveBack = $this->callbackGivingEditor($passed);
 
         add_action('cardanopress_wallet_status_checks', $giveBack);
         $this->check($userId);
@@ -416,9 +434,7 @@ class GivenRolesTest extends WP_UnitTestCase
     {
         $userId = $this->connectedUser();
         $this->nameRole(self::ASSET_ACCESS, 'editor');
-        $give = static function (WP_User $user) use ($passed): void {
-            ($passed ? $user : new WP_User($user->ID))->add_role('editor');
-        };
+        $give = $this->callbackGivingEditor($passed);
 
         add_action('cardanopress_wallet_status_checks', $give);
         $this->check($userId);
