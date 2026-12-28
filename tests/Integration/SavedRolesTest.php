@@ -302,6 +302,6 @@ class SavedRolesTest extends WP_UnitTestCase
 
         $this->form(['ua_additional_role' => 'vip', 'managed_roles' => ['administrator']]);
 
-        $this->assertSame([[self::OFFERED, $before]], $inputs);
+        $this->assertSame([[self::OFFERED, $before + 1]], $inputs);
     }
 }

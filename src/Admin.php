@@ -30,12 +30,6 @@ class Admin extends AbstractAdmin
 
     public function setupHooks(): void
     {
-        $roles = wp_roles()->role_names;
-
-        unset($roles['administrator']);
-
-        $this->roles = apply_filters('cardanopress_selectable_roles', $roles);
-
         $this->settingsPage('CardanoPress');
 
         add_action('tgmpa_register', [$this, 'recommendPlugins']);
@@ -48,6 +42,7 @@ class Admin extends AbstractAdmin
             $this->paymentAddressFields();
             $this->assetsPolicyFields();
             $this->memberPagesFields();
+            $this->roles = $this->selectableRoles();
             $this->userAccessFields();
             $this->assetAccessFields();
             $this->managedRoleFields();
@@ -318,6 +313,19 @@ class Admin extends AbstractAdmin
                 }, self::PAGES),
             ),
         ]);
+    }
+
+    /** @return array<string, string> */
+    private function selectableRoles(): array
+    {
+        $roles = wp_roles()->role_names;
+
+        unset($roles['administrator']);
+
+        // Applied on init at priority 10: add a callback before that, at the latest on init at priority 9.
+        $selectable = apply_filters('cardanopress_selectable_roles', $roles);
+
+        return is_array($selectable) ? $selectable : $roles;
     }
 
     /**
