@@ -24,6 +24,8 @@ class CoreAction implements HookInterface
     public const CHECKED_META = 'cardanopress_last_checked';
     public const STAKE_META = 'cardanopress_connected_stake';
     public const ASSET_CACHE_PREFIX = 'cardanopress_asset_';
+    /** User option listing the roles the wallet check gave on the current site. */
+    public const GIVEN_ROLES = 'cardanopress_given_roles';
 
     protected Application $application;
 
@@ -40,6 +42,9 @@ class CoreAction implements HookInterface
         add_action(self::RECHECK_HOOK, [$this, 'recheckConnectedUsers']);
         add_action('deactivate_' . plugin_basename($this->application->getPluginFile()), [$this, 'unscheduleRecheck']);
         add_filter('cardanopress_testnet_network', [$this, 'testnetNetwork']);
+        add_action('add_user_role', [$this, 'forgetGivenRole'], 10, 2);
+        add_action('remove_user_role', [$this, 'forgetGivenRole'], 10, 2);
+        add_action('set_user_role', [$this, 'forgetGivenRole'], 10, 2);
     }
 
     /**
@@ -107,7 +112,15 @@ class CoreAction implements HookInterface
 
         $blockfrost = new Blockfrost($queryNetwork);
 
+        // First, so that a callback can still give the user a role taken back here, in the same check.
+        $taken = $this->takeBackUnnamedRoles($userProfile);
+
         do_action('cardanopress_wallet_status_checks', $user, $blockfrost);
+
+        // A callback may have done so through a user object of its own, which the next role saved here would undo.
+        if ($taken) {
+            $user->for_site($user->get_site_id());
+        }
 
         $this->checkWalletAssets($stakeAddress, $userProfile, $blockfrost);
         $this->checkDelegationStatus($stakeAddress, $queryNetwork, $userProfile, $blockfrost);
@@ -194,6 +207,94 @@ class CoreAction implements HookInterface
         }
     }
 
+    /**
+     * The roles that the role settings never take back.
+     *
+     * @return string[]
+     */
+    protected function protectedRoles(): array
+    {
+        return ['administrator', (string) get_option('default_role')];
+    }
+
+    /** @return string[] */
+    protected function givenRoles(int $userId): array
+    {
+        $given = get_user_option(self::GIVEN_ROLES, $userId);
+
+        return array_filter(is_array($given) ? $given : [], function ($role) {
+            return is_string($role) && '' !== $role;
+        });
+    }
+
+    /** @param string[] $roles */
+    protected function saveGivenRoles(int $userId, array $roles): void
+    {
+        if (empty($roles)) {
+            delete_user_option($userId, self::GIVEN_ROLES);
+
+            return;
+        }
+
+        update_user_option($userId, self::GIVEN_ROLES, array_values(array_unique($roles)));
+    }
+
+    /** Record the role as well, unless the user already had it from elsewhere. */
+    protected function giveRole(Profile $userProfile, string $role): void
+    {
+        $userId = $userProfile->getData('ID');
+        // Only the saved caps show a role that is not registered now, or that a callback gave through its own object.
+        $had = isset((new WP_User($userId))->caps[$role]);
+        $isOurs = ! $had || in_array($role, $this->givenRoles($userId), true);
+
+        $userProfile->addRole($role);
+
+        // Adding the role ran forgetGivenRole() and other callbacks, so the record is read again.
+        if ($isOurs) {
+            $this->saveGivenRoles($userId, array_merge($this->givenRoles($userId), [$role]));
+        }
+    }
+
+    /**
+     * Whoever else changes a recorded role takes it over.
+     *
+     * @param mixed $role Other plugins can fire the role actions without a role name.
+     */
+    public function forgetGivenRole(int $userId, $role): void
+    {
+        $given = $this->givenRoles($userId);
+
+        if (in_array($role, $given, true)) {
+            $this->saveGivenRoles($userId, array_diff($given, [$role]));
+        }
+    }
+
+    /**
+     * Take back the recorded roles no setting names any more; a role a setting names follows that setting.
+     * WordPress cannot remove a role that is not registered now, so that one stays recorded.
+     */
+    protected function takeBackUnnamedRoles(Profile $userProfile): bool
+    {
+        if (! apply_filters('cardanopress_manage_gated_roles', true)) {
+            return false;
+        }
+
+        $named = array_column($this->getAssetAccess(), 'role');
+        $named[] = (string) $this->application->option('ua_additional_role');
+        $given = $this->givenRoles($userProfile->getData('ID'));
+        $taken = false;
+
+        foreach (array_diff($given, $named, $this->protectedRoles()) as $role) {
+            if ($userProfile->hasRole($role)) {
+                $userProfile->removeRole($role);
+
+                $taken = true;
+            }
+        }
+
+        return $taken;
+    }
+
     /** @return array<int, array<string, string>> */
     protected function getAssetAccess(): array
     {
@@ -244,7 +345,7 @@ class CoreAction implements HookInterface
     {
         foreach ($backed as $role) {
             if (! $userProfile->hasRole($role)) {
-                $userProfile->addRole($role);
+                $this->giveRole($userProfile, $role);
             }
         }
 
@@ -252,7 +353,7 @@ class CoreAction implements HookInterface
             return;
         }
 
-        $protected = ['administrator', (string) get_option('default_role')];
+        $protected = $this->protectedRoles();
 
         foreach (array_unique($removable) as $role) {
             if (
