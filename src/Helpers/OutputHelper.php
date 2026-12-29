@@ -15,8 +15,8 @@ class OutputHelper
         'image/gif',
         'image/webp',
     ];
-    private const METADATA_LEVELS = 5;
-    private const METADATA_LENGTH = 1000;
+    private const MAX_METADATA_LEVELS = 5;
+    private const MAX_METADATA_LENGTH = 1000;
 
     public static function escapeSrc(string $value): string
     {
@@ -68,11 +68,11 @@ class OutputHelper
 
         $text = self::piecesText($value, $key) ?? self::listText($value, 1);
 
-        if (mb_strlen($text, 'UTF-8') <= self::METADATA_LENGTH || ! self::isNested($value)) {
+        if (mb_strlen($text, 'UTF-8') <= self::MAX_METADATA_LENGTH || ! self::isNested($value)) {
             return $text;
         }
 
-        return mb_substr($text, 0, self::METADATA_LENGTH, 'UTF-8') . '...';
+        return mb_substr($text, 0, self::MAX_METADATA_LENGTH, 'UTF-8') . '...';
     }
 
     /** @param mixed $value */
@@ -103,9 +103,11 @@ class OutputHelper
         }
 
         if ($isAddress) {
-            $isSeveral = [] !== preg_grep('~\A[a-z][a-z0-9+.-]*:~i', array_slice($value, 1));
+            // Not any word with a colon: a piece of an inline drawing can start with `fill:` or `xmlns:`.
+            $scheme = '~\A(?:[a-z][a-z0-9+.-]*://|(?:https?|ipfs|ar|data):)~i';
+            $hasSeveralAddresses = [] !== preg_grep($scheme, array_slice($value, 1));
 
-            return $isSeveral ? null : implode('', $value);
+            return $hasSeveralAddresses ? null : implode('', $value);
         }
 
         foreach (array_slice($value, 0, -1) as $piece) {
@@ -121,8 +123,8 @@ class OutputHelper
     /** @param mixed[] $value */
     private static function listText(array $value, int $level): string
     {
-        if ($level > self::METADATA_LEVELS) {
-            return '...';
+        if ($level > self::MAX_METADATA_LEVELS) {
+            return [] === $value ? '' : '...';
         }
 
         $isList = array_is_list($value);

@@ -222,6 +222,7 @@ class AssetMetadataTest extends WP_UnitTestCase
             'list with true and false' => ['traits', [true, false], 'true, false'],
             'map' => ['attributes', ['edition' => 1, 'rarity' => 'rare'], 'edition: 1, rarity: rare'],
             'map with null and zero' => ['attributes', ['a' => null, 'b' => '0'], 'a: , b: 0'],
+            'null in a map in a map' => ['attributes', ['a' => ['b' => null]], 'a: (b: )'],
             'one file' => ['files', [$file], "mediaType: image/png, name: Cover, src: ipfs://$cid"],
             'two files, one address in pieces' => [
                 'files',
@@ -244,6 +245,12 @@ class AssetMetadataTest extends WP_UnitTestCase
             'src in pieces' => ['src', ['ipfs://', $cid], "ipfs://$cid"],
             'logo in pieces' => ['logo', [$first, 'b/c.png'], $first . 'b/c.png'],
             'image in pieces' => ['files', [['image' => ['ipfs://', $cid]]], "image: ipfs://$cid"],
+            'drawing in pieces' => [
+                'logo',
+                ['data:image/svg+xml;utf8,<svg xmlns="x" ', 'xmlns:xlink="y"><path style="', 'fill:red"/></svg>'],
+                'data:image/svg+xml;utf8,<svg xmlns="x" xmlns:xlink="y"><path style="fill:red"/></svg>',
+            ],
+            'address without slashes after another' => ['src', ["ipfs:$cid", "ipfs:$cid"], "ipfs:$cid, ipfs:$cid"],
             'two addresses' => ['src', ["ipfs://$cid", $first], "ipfs://$cid, $first"],
             'two addresses, the first of 64 bytes' => ['src', [$first, "ipfs://$cid"], "$first, ipfs://$cid"],
             'two addresses, the first of 61 bytes' => ['src', [$shorter, "ipfs://$cid"], "$shorter, ipfs://$cid"],
@@ -316,6 +323,13 @@ class AssetMetadataTest extends WP_UnitTestCase
         $this->assertSame('a: (a: (a: (a: (a: end))))', OutputHelper::metadataText($this->nested(5)));
         $this->assertSame('a: (a: (a: (a: (a: (...)))))', OutputHelper::metadataText($this->nested(6)));
         $this->assertSame('a: (a: (a: (a: (a: (...)))))', OutputHelper::metadataText($this->nested(500)));
+    }
+
+    public function test_empty_list_below_the_fifth_level_is_left_out(): void
+    {
+        $value = ['a' => ['a' => ['a' => ['a' => ['a' => [], 'b' => 1]]]]];
+
+        $this->assertSame('a: (a: (a: (a: (b: 1))))', OutputHelper::metadataText($value));
     }
 
     public function test_text_in_pieces_is_not_a_level(): void
