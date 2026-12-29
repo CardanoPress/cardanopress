@@ -46,7 +46,7 @@ class ShortcodeWithoutAttributesTest extends WP_UnitTestCase
     /** @return array<string, array{string, string}> */
     public function for_shortcode(): array
     {
-        $form = '<form %a><p>inner text</p>%w</form>';
+        $content = '%S><p>inner text</p>%w';
 
         return [
             'option' => ['cardanopress_option', ''],
@@ -55,9 +55,18 @@ class ShortcodeWithoutAttributesTest extends WP_UnitTestCase
             'userprofile' => ['cardanopress_userprofile', ''],
             'delegationpool' => ['cardanopress_delegationpool', ''],
             'wallet_balance' => ['cardanopress_wallet_balance', ''],
-            'pooldelegation' => ['cardanopress_component_pooldelegation', '<div %a><p>inner text</p>%w</div>'],
-            'paymentform' => ['cardanopress_component_paymentform', $form],
-            'splitform' => ['cardanopress_component_splitform', $form],
+            'pooldelegation' => [
+                'cardanopress_component_pooldelegation',
+                '<div x-data="poolDelegation"' . $content . '</div>',
+            ],
+            'paymentform' => [
+                'cardanopress_component_paymentform',
+                '<form x-data="paymentForm"' . $content . '</form>',
+            ],
+            'splitform' => [
+                'cardanopress_component_splitform',
+                '<form x-data="splitForm"' . $content . '</form>',
+            ],
         ];
     }
 
