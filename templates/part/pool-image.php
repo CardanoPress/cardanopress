@@ -13,6 +13,7 @@ if (empty($pool)) {
     return;
 }
 
+$name = $pool['name'] ?? '';
 $image_icon = '';
 
 if (isset($pool['extended']['info']['url_png_icon_64x64'])) {
@@ -26,7 +27,7 @@ if (isset($pool['extended']['info']['url_png_icon_64x64'])) {
         <?php if ($image_icon) : ?>
             <img
                 src="<?php echo \PBWebDev\CardanoPress\Helpers\OutputHelper::escapeSrc($image_icon); ?>"
-                alt="<?php echo esc_attr($pool['name']); ?>"
+                alt="<?php echo esc_attr($name); ?>"
                 class="w-full"
             >
         <?php else : ?>
@@ -35,9 +36,9 @@ if (isset($pool['extended']['info']['url_png_icon_64x64'])) {
                     <div
                         role="img"
                         class="text-3xl font-medium uppercase"
-                        aria-label="<?php echo esc_attr($pool['name']); ?>"
+                        aria-label="<?php echo esc_attr($name); ?>"
                     >
-                        <?php echo esc_html($pool['name'][0] ?? ''); ?>
+                        <?php echo esc_html(\PBWebDev\CardanoPress\Helpers\OutputHelper::initial($name)); ?>
                     </div>
                 </div>
             </div>

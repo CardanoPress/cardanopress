@@ -13,11 +13,11 @@ if (empty($source)) {
     $source = $asset['parsed_image'] ?? '';
 }
 
-if (empty($label)) {
+if (empty($label) && '0' !== ($label ?? '')) {
     $label = $asset['packed_name'] ?? '';
 }
 
-if (! $source && ! $label) {
+if (! $source && ! $label && '0' !== $label) {
     return;
 }
 
@@ -41,7 +41,7 @@ if (! $source && ! $label) {
                         class="text-9xl font-medium uppercase"
                         aria-label="<?php echo esc_attr($label); ?>"
                     >
-                        <?php echo esc_html($label[0]); ?>
+                        <?php echo esc_html(\PBWebDev\CardanoPress\Helpers\OutputHelper::initial($label)); ?>
                     </div>
                 </div>
             </div>

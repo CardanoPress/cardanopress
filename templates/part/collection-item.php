@@ -24,14 +24,14 @@ if (empty($asset)) {
     <?php if (! empty($asset['onchain_metadata'])) : ?>
         <?php foreach ($asset['onchain_metadata'] as $key => $value) : ?>
             <?php if (! in_array($key, ['name', 'image', 'arweaveId'])) : ?>
-                <p class="mb-1">
+                <p class="mb-1" style="overflow-wrap: anywhere">
                     <b><?php echo esc_html(ucfirst($key)); ?>:</b>
 
-                    <?php if (is_array($value)) : ?>
-                        <?php echo esc_html(implode(', ', $value)); ?>
-                    <?php else : ?>
-                        <?php echo esc_html($value); ?>
-                    <?php endif; ?>
+                    <?php
+                    echo esc_html(
+                        \PBWebDev\CardanoPress\Helpers\OutputHelper::metadataText($value, (string) $key)
+                    );
+                    ?>
                 </p>
             <?php endif; ?>
         <?php endforeach; ?>

@@ -9,10 +9,13 @@
  * @since   0.1.0
  */
 
-if (empty($text)) {
-    $text = $asset['onchain_metadata']['name'] ?? $asset['packed_name'] ?? '';
+if (empty($text) && '0' !== ($text ?? '')) {
+    $text = \PBWebDev\CardanoPress\Helpers\OutputHelper::metadataText(
+        $asset['onchain_metadata']['name'] ?? $asset['packed_name'] ?? '',
+        'name'
+    );
 
-    if (! $text) {
+    if ('' === $text) {
         return;
     }
 }
