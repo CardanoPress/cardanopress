@@ -3,5 +3,6 @@
 /src export-ignore
 package.json export-ignore
 pnpm-lock.yaml export-ignore
+pnpm-workspace.yaml export-ignore
 tsconfig.json export-ignore
 vite.config.ts export-ignore
