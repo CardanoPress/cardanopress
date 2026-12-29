@@ -53,16 +53,24 @@ class Shortcode extends AbstractShortcode
 
     public function setupHooks(): void
     {
-        add_shortcode('cardanopress_option', [$this, 'doOption']);
-        add_shortcode('cardanopress_template', [$this, 'doTemplate']);
-        add_shortcode('cardanopress_template_if', [$this, 'doTemplateIf']);
-        add_shortcode('cardanopress_userprofile', [$this, 'doUserProfile']);
-        add_shortcode('cardanopress_delegationpool', [$this, 'doDelegationPool']);
-        add_shortcode('cardanopress_wallet_balance', [$this, 'doWalletBalance']);
-        add_shortcode('cardanopress_component_cardanopress', [$this, 'doComponentCardanoPress']);
-        add_shortcode('cardanopress_component_pooldelegation', [$this, 'doComponentPoolDelegation']);
-        add_shortcode('cardanopress_component_paymentform', [$this, 'doComponentPaymentForm']);
-        add_shortcode('cardanopress_component_splitform', [$this, 'doComponentSplitForm']);
+        add_shortcode('cardanopress_option', $this->callback([$this, 'doOption']));
+        add_shortcode('cardanopress_template', $this->callback([$this, 'doTemplate']));
+        add_shortcode('cardanopress_template_if', $this->callback([$this, 'doTemplateIf']));
+        add_shortcode('cardanopress_userprofile', $this->callback([$this, 'doUserProfile']));
+        add_shortcode('cardanopress_delegationpool', $this->callback([$this, 'doDelegationPool']));
+        add_shortcode('cardanopress_wallet_balance', $this->callback([$this, 'doWalletBalance']));
+        add_shortcode('cardanopress_component_cardanopress', $this->callback([$this, 'doComponentCardanoPress']));
+        add_shortcode('cardanopress_component_pooldelegation', $this->callback([$this, 'doComponentPoolDelegation']));
+        add_shortcode('cardanopress_component_paymentform', $this->callback([$this, 'doComponentPaymentForm']));
+        add_shortcode('cardanopress_component_splitform', $this->callback([$this, 'doComponentSplitForm']));
+    }
+
+    /** WordPress 6.4 and older pass an empty string, not an empty array, for a shortcode without attributes. */
+    private function callback(callable $method): \Closure
+    {
+        return static function ($attributes, ...$arguments) use ($method): string {
+            return $method(is_array($attributes) ? $attributes : [], ...$arguments);
+        };
     }
 
     /** @return string[] */
