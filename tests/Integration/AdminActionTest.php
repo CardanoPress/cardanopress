@@ -62,8 +62,7 @@ class AdminActionTest extends WP_UnitTestCase
 
         ChainSettings::useHandler(static function (RequestInterface $request) use (&$requested, &$keys) {
             $requested[] = $request->getUri()->getPath();
-            $keys[] = $request->getUri()->getHost() . ' ' .
-                $request->getHeaderLine('project_id') . $request->getHeaderLine('dmtr-api-key');
+            $keys[] = $request->getUri()->getHost() . ' ' . $request->getHeaderLine('dmtr-api-key');
 
             return Create::promiseFor(new Response(404, [], '{}'));
         });
@@ -96,7 +95,7 @@ class AdminActionTest extends WP_UnitTestCase
         $application = new Application(CARDANOPRESS_FILE);
         $admin = (new ReflectionProperty(Application::class, 'admin'))->getValue($application);
 
-        foreach (['chainProviderFields', 'demeterFields', 'blockfrostFields', 'poolDelegationFields'] as $method) {
+        foreach (['testnetNetworkFields', 'demeterFields', 'poolDelegationFields'] as $method) {
             (new ReflectionMethod(Admin::class, $method))->invoke($admin);
         }
 
@@ -107,22 +106,9 @@ class AdminActionTest extends WP_UnitTestCase
      * @param array<string, string> $poolIds
      * @return array<string, mixed>
      */
-    private function posted(array $poolIds): array
+    private function posted(array $poolIds, string $testnet = 'preprod'): array
     {
         return [
-            'blockfrost_project_id' => ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey'],
-            'delegation_pool_id' => $poolIds,
-        ];
-    }
-
-    /**
-     * @param array<string, string> $poolIds
-     * @return array<string, mixed>
-     */
-    private function postedForDemeter(array $poolIds, string $testnet = 'preprod'): array
-    {
-        return [
-            'chain_provider' => 'demeter',
             'chain_testnet' => $testnet,
             'demeter_api_key' => self::DEMETER_KEYS,
             'delegation_pool_id' => $poolIds,
@@ -196,77 +182,41 @@ class AdminActionTest extends WP_UnitTestCase
         $this->assertContains('/api/v0/pools/' . self::OTHER_POOL_ID . '/metadata', $this->requested);
     }
 
-    public function test_saving_a_changed_api_key_looks_the_pools_up_with_it(): void
+    public function test_switching_the_testnet_network_looks_the_pools_up_on_it(): void
     {
         $stored = $this->storedWithPoolData();
         $this->settingsPage($stored);
 
-        $posted = $this->posted($stored['delegation_pool_id']);
-        $posted['blockfrost_project_id']['testnet'] = 'preprodNewKey';
-
-        update_option(Admin::OPTION_KEY, $posted);
-
-        $this->assertSame(
-            ['cardano-mainnet.blockfrost.io mainnetKey', 'cardano-preprod.blockfrost.io preprodNewKey'],
-            $this->keys
-        );
-    }
-
-    public function test_switching_the_provider_looks_the_pools_up_with_it(): void
-    {
-        $this->settingsPage($this->storedWithPoolData());
-
-        $posted = $this->postedForDemeter(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]);
-        $posted['blockfrost_project_id'] = ['mainnet' => 'mainnetKey', 'testnet' => 'preprodKey'];
-
-        update_option(Admin::OPTION_KEY, $posted);
-
-        $this->assertSame(
-            [
-                'cardano-mainnet.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['mainnet'],
-                'cardano-preprod.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['preprod'],
-            ],
-            $this->keys
-        );
-    }
-
-    /** @return array<string, mixed> */
-    private function storedForDemeter(): array
-    {
-        return $this->postedForDemeter(['mainnet' => self::POOL_ID, 'testnet' => self::OTHER_POOL_ID]) + [
-            'delegation_pool_data' => $this->poolData(),
-        ];
-    }
-
-    public function test_switching_the_testnet_network_looks_the_pools_up_on_it(): void
-    {
-        $stored = $this->storedForDemeter();
-        $this->settingsPage($stored);
-
-        update_option(Admin::OPTION_KEY, $this->postedForDemeter($stored['delegation_pool_id'], 'preview'));
+        update_option(Admin::OPTION_KEY, $this->posted($stored['delegation_pool_id'], 'preview'));
 
         $this->assertContains('cardano-preview.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['preview'], $this->keys);
     }
 
     public function test_changing_the_demeter_key_in_use_looks_the_pools_up_with_it(): void
     {
-        $stored = $this->storedForDemeter();
+        $stored = $this->storedWithPoolData();
         $this->settingsPage($stored);
 
-        $posted = $this->postedForDemeter($stored['delegation_pool_id']);
+        $posted = $this->posted($stored['delegation_pool_id']);
         $posted['demeter_api_key']['preprod'] = 'blockfrostNewPreprodKey';
 
         update_option(Admin::OPTION_KEY, $posted);
 
-        $this->assertContains('cardano-preprod.blockfrost-m1.dmtr.host blockfrostNewPreprodKey', $this->keys);
+        $this->assertSame(
+            [
+                'cardano-mainnet.blockfrost-m1.dmtr.host ' . self::DEMETER_KEYS['mainnet'],
+                'cardano-preprod.blockfrost-m1.dmtr.host blockfrostNewPreprodKey',
+            ],
+            $this->keys
+        );
     }
 
     public function test_changing_the_demeter_key_of_the_network_not_chosen_keeps_the_stored_pool_data(): void
     {
-        $stored = $this->storedForDemeter();
+        $stored = $this->storedWithPoolData();
         $this->settingsPage($stored);
 
-        $posted = $this->postedForDemeter($stored['delegation_pool_id']);
+        $posted = $this->posted($stored['delegation_pool_id']);
         $posted['demeter_api_key']['preview'] = 'blockfrostNewPreviewKey';
 
         update_option(Admin::OPTION_KEY, $posted);
@@ -293,7 +243,7 @@ class AdminActionTest extends WP_UnitTestCase
     public function test_loading_the_page_skips_a_pool_without_an_api_key(): void
     {
         $stored = $this->storedWithoutTestnetPoolData();
-        $stored['blockfrost_project_id']['testnet'] = '';
+        $stored['demeter_api_key']['preprod'] = '';
         $this->settingsPage($stored);
 
         $this->loadThePage();

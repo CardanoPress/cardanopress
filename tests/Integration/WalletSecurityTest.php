@@ -64,7 +64,6 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     public function tear_down(): void
     {
-        Blockfrost::useProjectIds('', '');
         unset($GLOBALS['wp_hasher']);
 
         parent::tear_down();
@@ -765,7 +764,7 @@ class WalletSecurityTest extends WP_Ajax_UnitTestCase
 
     public function test_account_details_refuse_an_address_that_is_not_the_users_own(): void
     {
-        Blockfrost::useProjectIds('mainnet_test', 'testnet_test');
+        update_option(Admin::OPTION_KEY, ['demeter_api_key' => ['mainnet' => 'blockfrostMainnetKey']]);
         $userId = $this->createUser();
         $own = 'stake1' . str_repeat('p', 50);
 
